@@ -1,4 +1,5 @@
-// Fills the database with FAKE demo data around Hingna, Butibori and MIHAN (Nagpur).
+// Fills the database with FAKE demo data across all areas of Nagpur
+// (Central, West, East, North, South, and industrial belts).
 // Coordinates are approximate. Run: npm run seed
 import 'dotenv/config';
 import dns from 'node:dns';
@@ -13,20 +14,28 @@ import Response from './models/Response.js';
 const PASSWORD = 'demo1234';
 
 const users = [
-  // factories (the ones who get stuck)
-  { name: 'Rakesh Patil', businessName: 'Patil Auto Components', email: 'factory1@demo.com', role: 'factory', area: 'Hingna MIDC', lat: 21.092, lng: 78.985 },
-  { name: 'Sunita Rao', businessName: 'Rao Packaging Industries', email: 'factory2@demo.com', role: 'factory', area: 'Butibori MIDC', lat: 20.97, lng: 78.93 },
-  { name: 'Imran Sheikh', businessName: 'Sheikh Steel Works', email: 'factory3@demo.com', role: 'factory', area: 'MIHAN', lat: 21.03, lng: 79.03 },
-  { name: 'Anil Deshmukh', businessName: 'Deshmukh Food Processing', email: 'factory4@demo.com', role: 'factory', area: 'Hingna MIDC', lat: 21.098, lng: 78.995 },
-  // suppliers: dealers, repair shops, neighbouring factories with surplus
-  { name: 'Vikas Jain', businessName: 'Jain Bearing House', email: 'supplier1@demo.com', role: 'supplier', area: 'Hingna MIDC', lat: 21.089, lng: 78.99 },
-  { name: 'Mohan Gupta', businessName: 'Gupta Industrial Traders', email: 'supplier2@demo.com', role: 'supplier', area: 'Hingna Road', lat: 21.105, lng: 79.0 },
-  { name: 'Prakash Wagh', businessName: 'Wagh Hydraulics & Pneumatics', email: 'supplier3@demo.com', role: 'supplier', area: 'Butibori MIDC', lat: 20.975, lng: 78.94 },
-  { name: 'Salim Khan', businessName: 'Khan Motor Rewinding & Repairs', email: 'supplier4@demo.com', role: 'supplier', area: 'MIHAN', lat: 21.035, lng: 79.04 },
-  { name: 'Deepa Kulkarni', businessName: 'Kulkarni Electricals', email: 'supplier5@demo.com', role: 'supplier', area: 'Hingna MIDC', lat: 21.095, lng: 78.975 },
-  { name: 'Ramesh Thakur', businessName: 'Thakur Machine Spares', email: 'supplier6@demo.com', role: 'supplier', area: 'Butibori MIDC', lat: 20.965, lng: 78.925 },
-  { name: 'Neha Bhoyar', businessName: 'Bhoyar Automation Surplus', email: 'supplier7@demo.com', role: 'supplier', area: 'MIHAN', lat: 21.025, lng: 79.02 },
-  { name: 'Ganesh Mate', businessName: 'Mate Tools & Fasteners', email: 'supplier8@demo.com', role: 'supplier', area: 'Hingna MIDC', lat: 21.101, lng: 78.98 },
+  // factories / workshops across Nagpur (the ones who get stuck)
+  { name: 'Rakesh Patil', businessName: 'Patil Auto Components', email: 'factory1@demo.com', role: 'factory', area: 'Hingna MIDC', lat: 21.115, lng: 78.981 },
+  { name: 'Sunita Rao', businessName: 'Rao Packaging Industries', email: 'factory2@demo.com', role: 'factory', area: 'Butibori MIDC', lat: 20.934, lng: 79.002 },
+  { name: 'Imran Sheikh', businessName: 'Sheikh Steel Works', email: 'factory3@demo.com', role: 'factory', area: 'MIHAN', lat: 21.058, lng: 79.028 },
+  { name: 'Anil Deshmukh', businessName: 'Deshmukh Food Processing', email: 'factory4@demo.com', role: 'factory', area: 'Kalamna Market', lat: 21.161, lng: 79.163 },
+  { name: 'Meera Joshi', businessName: 'Joshi Fabrication & Works', email: 'factory5@demo.com', role: 'factory', area: 'Kalmeshwar', lat: 21.232, lng: 78.920 },
+  { name: 'Sanjay Kale', businessName: 'Kale Plastics & Moulds', email: 'factory6@demo.com', role: 'factory', area: 'Kamptee', lat: 21.214, lng: 79.200 },
+  // suppliers: city dealers, wholesale markets, repair shops & surplus across Nagpur
+  { name: 'Vikas Jain', businessName: 'Jain Bearing House', email: 'supplier1@demo.com', role: 'supplier', area: 'Hingna MIDC', lat: 21.112, lng: 78.985 },
+  { name: 'Mohan Gupta', businessName: 'Gupta Industrial Traders', email: 'supplier2@demo.com', role: 'supplier', area: 'Gandhibagh', lat: 21.151, lng: 79.103 },
+  { name: 'Prakash Wagh', businessName: 'Wagh Hydraulics & Pneumatics', email: 'supplier3@demo.com', role: 'supplier', area: 'Butibori MIDC', lat: 20.940, lng: 79.006 },
+  { name: 'Salim Khan', businessName: 'Khan Motor Rewinding & Repairs', email: 'supplier4@demo.com', role: 'supplier', area: 'MIHAN', lat: 21.055, lng: 79.032 },
+  { name: 'Deepa Kulkarni', businessName: 'Kulkarni Electricals', email: 'supplier5@demo.com', role: 'supplier', area: 'Sitabuldi', lat: 21.147, lng: 79.086 },
+  { name: 'Ramesh Thakur', businessName: 'Thakur Machine Spares', email: 'supplier6@demo.com', role: 'supplier', area: 'Itwari', lat: 21.153, lng: 79.110 },
+  { name: 'Neha Bhoyar', businessName: 'Bhoyar Automation Surplus', email: 'supplier7@demo.com', role: 'supplier', area: 'Lakadganj', lat: 21.151, lng: 79.126 },
+  { name: 'Ganesh Mate', businessName: 'Mate Tools & Fasteners', email: 'supplier8@demo.com', role: 'supplier', area: 'Dharampeth', lat: 21.139, lng: 79.062 },
+  { name: 'Ashok Tiwari', businessName: 'Tiwari Belt & Bearing Co.', email: 'supplier9@demo.com', role: 'supplier', area: 'Wardhaman Nagar', lat: 21.150, lng: 79.134 },
+  { name: 'Farhan Ali', businessName: 'Ali Auto & Spares Depot', email: 'supplier10@demo.com', role: 'supplier', area: 'Wadi', lat: 21.148, lng: 78.975 },
+  { name: 'Pooja Sawant', businessName: 'Sawant Control Panels', email: 'supplier11@demo.com', role: 'supplier', area: 'Manish Nagar', lat: 21.093, lng: 79.074 },
+  { name: 'Rajendra Meshram', businessName: 'Meshram Engineering Hardware', email: 'supplier12@demo.com', role: 'supplier', area: 'Mankapur', lat: 21.186, lng: 79.081 },
+  { name: 'Kiran Bawankar', businessName: 'Bawankar Industrial Surplus', email: 'supplier13@demo.com', role: 'supplier', area: 'Besa', lat: 21.086, lng: 79.090 },
+  { name: 'Nitin Agrawal', businessName: 'Agrawal Mill Stores', email: 'supplier14@demo.com', role: 'supplier', area: 'Koradi', lat: 21.238, lng: 79.113 },
 ];
 
 // Same part, written the messy way real stock sheets are.
@@ -79,15 +88,22 @@ async function seed() {
   });
   await Part.insertMany(parts);
 
-  // One open critical request so the supplier inbox isn't empty at demo start.
+  // Open requests across Nagpur so the supplier inbox isn't empty at demo start.
   const f1 = created.find((u) => u.email === 'factory1@demo.com');
-  await Request.create({
-    requester: f1._id, partName: 'Proximity Sensor M18', partNumber: 'PRX-M18', quantity: 2,
-    urgency: 'critical', note: 'Conveyor line stopped, need today', neededBy: new Date(Date.now() + 6 * 3600 * 1000),
-  });
+  const f4 = created.find((u) => u.email === 'factory4@demo.com');
+  await Request.insertMany([
+    {
+      requester: f1._id, partName: 'Proximity Sensor M18', partNumber: 'PRX-M18', quantity: 2,
+      urgency: 'critical', note: 'Conveyor line stopped, need today', neededBy: new Date(Date.now() + 6 * 3600 * 1000),
+    },
+    {
+      requester: f4._id, partName: 'Bearing 6204 2RS', partNumber: '6204-2RS', quantity: 4,
+      urgency: 'high', note: 'Packaging unit shaft bearing failed near Kalamna', neededBy: new Date(Date.now() + 12 * 3600 * 1000),
+    },
+  ]);
 
-  console.log(`Seeded ${created.length} users and ${parts.length} parts.`);
-  console.log(`Demo logins (password: ${PASSWORD}): factory1@demo.com ... factory4@demo.com, supplier1@demo.com ... supplier8@demo.com`);
+  console.log(`Seeded ${created.length} users and ${parts.length} parts across Nagpur.`);
+  console.log(`Demo logins (password: ${PASSWORD}): factory1@demo.com ... factory6@demo.com, supplier1@demo.com ... supplier14@demo.com`);
   await mongoose.disconnect();
 }
 

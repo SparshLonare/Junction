@@ -5,16 +5,18 @@ import { haversineKm, hasCoords } from './geo.js';
 export const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 // Fuzzy search over everyone's in-stock parts, sorted by relevance bucket then distance.
-export async function searchParts({ q, lat, lng, radius = 50, excludeOwner, limit = 50 }) {
+export async function searchParts({ q, lat, lng, radius = 50, area, excludeOwner, limit = 50 }) {
   const parts = await Part.find({ quantity: { $gt: 0 } })
     .populate('owner', 'businessName phone area location role')
     .lean();
 
   const origin = { lat: Number(lat), lng: Number(lng) };
   const useGeo = hasCoords(origin);
+  const areaQuery = String(area || '').trim().toLowerCase();
 
   let items = parts
     .filter((p) => p.owner && (!excludeOwner || String(p.owner._id) !== String(excludeOwner)))
+    .filter((p) => !areaQuery || String(p.owner.area || '').toLowerCase().includes(areaQuery))
     .map((p) => ({
       ...p,
       pn: norm(p.partNumber),

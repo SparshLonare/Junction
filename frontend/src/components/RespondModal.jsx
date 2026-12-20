@@ -202,7 +202,7 @@ export function RespondModal({ open, requestItem, onClose, onSubmitted }) {
               rows={3}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g., Ready at Hingna counter for immediate pickup. Brand new SKF sealed box."
+              placeholder="e.g., Ready at counter for immediate pickup. Brand new SKF sealed box."
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-xs focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>

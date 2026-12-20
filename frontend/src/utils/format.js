@@ -93,15 +93,6 @@ export function getMatchQuality(score) {
   return { label: 'Fuzzy match', tone: 'slate' };
 }
 
-/**
- * Nagpur MIDC preset coordinates from FRONTEND_GUIDE.md.
- */
-export const MIDC_PRESETS = [
-  { id: 'hingna', label: 'Hingna MIDC', lat: '21.092', lng: '78.985' },
-  { id: 'butibori', label: 'Butibori MIDC', lat: '20.970', lng: '78.930' },
-  { id: 'mihan', label: 'MIHAN', lat: '21.030', lng: '79.030' },
-];
-
 export const VALID_CONDITIONS = ['new', 'used', 'refurbished'];
 export const VALID_URGENCIES = ['critical', 'high', 'medium', 'low'];
 export const VALID_STATUSES = ['open', 'matched', 'fulfilled', 'cancelled'];

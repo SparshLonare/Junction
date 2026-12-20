@@ -120,7 +120,7 @@ export function LoginPage() {
               Cut factory downtime from <span className="text-orange-400">days to minutes.</span>
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-slate-300">
-              Sign in to search nearby surplus stock, post urgent breakdown requests, and respond directly to plants across Nagpur&apos;s industrial belts.
+              Sign in to search nearby surplus stock, post urgent breakdown requests, and respond directly to businesses across every area of Nagpur.
             </p>
           </div>
 
@@ -129,7 +129,7 @@ export function LoginPage() {
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-800 text-orange-400">
                 <MapPin className="h-4 w-4" />
               </span>
-              <span>Hingna MIDC · Butibori MIDC · MIHAN</span>
+              <span>All Nagpur zones — City Markets &amp; Industrial Belts</span>
             </div>
             <div className="flex items-center gap-2.5">
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-800 text-orange-400">
@@ -271,7 +271,7 @@ export function LoginPage() {
                   Demo Accounts (Seeded Test Data)
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  Fake accounts created by <code className="font-mono">npm run seed</code> · password:{' '}
+                  Fake accounts created by <code className="font-mono">npm run seed</code> (all areas of Nagpur) · password:{' '}
                   <code className="rounded bg-slate-200 px-1 font-mono font-semibold text-slate-800">
                     demo1234
                   </code>

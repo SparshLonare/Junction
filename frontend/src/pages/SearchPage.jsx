@@ -15,14 +15,16 @@ import { toast } from 'sonner';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { PartCard } from '../components/PartCard';
-import { MIDC_PRESETS } from '../utils/format';
+import { NagpurAreaPicker } from '../components/NagpurAreaPicker';
+import { NAGPUR_AREAS_BY_ZONE } from '../data/nagpurAreas';
 
 const RADIUS_OPTIONS = [
+  { value: '5', label: '5 km' },
   { value: '10', label: '10 km' },
   { value: '25', label: '25 km' },
   { value: '50', label: '50 km' },
   { value: '100', label: '100 km' },
-  { value: '0', label: 'Anywhere' },
+  { value: '0', label: 'All Nagpur / Anywhere' },
 ];
 
 export function SearchPage() {
@@ -30,13 +32,16 @@ export function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initialQ = searchParams.get('q') || '';
-  const initialRadius = searchParams.get('radius') || '50';
+  const initialRadius = searchParams.get('radius') ?? '50';
+  const initialArea = searchParams.get('area') || '';
 
   const [query, setQuery] = useState(initialQ);
   const [radius, setRadius] = useState(initialRadius);
+  const [areaFilter, setAreaFilter] = useState(initialArea);
   const [overrideLat, setOverrideLat] = useState('');
   const [overrideLng, setOverrideLng] = useState('');
-  const [showFilters, setShowFilters] = useState(false);
+  const [overrideLabel, setOverrideLabel] = useState('');
+  const [showFilters, setShowFilters] = useState(Boolean(initialArea));
 
   // Client-side filters (backend has no category/condition query params)
   const [conditionFilter, setConditionFilter] = useState('all');
@@ -50,7 +55,7 @@ export function SearchPage() {
 
   const abortRef = useRef(null);
 
-  const runSearch = useCallback(async ({ q, r, lat, lng }) => {
+  const runSearch = useCallback(async ({ q, r, lat, lng, area }) => {
     if (abortRef.current) abortRef.current.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -63,6 +68,7 @@ export function SearchPage() {
         radius: r !== '' ? Number(r) : 50,
         lat: lat?.trim() && lng?.trim() ? lat.trim() : undefined,
         lng: lat?.trim() && lng?.trim() ? lng.trim() : undefined,
+        area: area?.trim() || undefined,
         signal: controller.signal,
       });
       const list = Array.isArray(data?.results) ? data.results : [];
@@ -79,44 +85,59 @@ export function SearchPage() {
     }
   }, []);
 
-  // Run initial search when URL query changes
+  // Sync and run search when URL query changes
   useEffect(() => {
     const urlQ = searchParams.get('q') || '';
     const urlR = searchParams.get('radius') ?? '50';
+    const urlArea = searchParams.get('area') || '';
     setQuery(urlQ);
     setRadius(urlR);
-    runSearch({ q: urlQ, r: urlR, lat: overrideLat, lng: overrideLng });
+    setAreaFilter(urlArea);
+    if (urlArea) setShowFilters(true);
+    runSearch({ q: urlQ, r: urlR, lat: overrideLat, lng: overrideLng, area: urlArea });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
+  const updateUrl = (qVal, rVal, areaVal) => {
     const next = new URLSearchParams();
-    if (query.trim()) next.set('q', query.trim());
-    if (radius !== '50') next.set('radius', radius);
+    if (qVal.trim()) next.set('q', qVal.trim());
+    if (rVal !== '50') next.set('radius', rVal);
+    if (areaVal.trim()) next.set('area', areaVal.trim());
     const sameParams = next.toString() === searchParams.toString();
     setSearchParams(next);
     if (sameParams) {
-      runSearch({ q: query, r: radius, lat: overrideLat, lng: overrideLng });
+      runSearch({ q: qVal, r: rVal, lat: overrideLat, lng: overrideLng, area: areaVal });
     }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    updateUrl(query, radius, areaFilter);
   };
 
   const handleRadiusChange = (val) => {
     setRadius(val);
-    runSearch({ q: query, r: val, lat: overrideLat, lng: overrideLng });
+    updateUrl(query, val, areaFilter);
+  };
+
+  const handleAreaFilterChange = (val) => {
+    setAreaFilter(val);
+    updateUrl(query, radius, val);
   };
 
   const handlePresetLocation = (preset) => {
     setOverrideLat(preset.lat);
     setOverrideLng(preset.lng);
-    toast.success(`Searching around ${preset.label}`);
-    runSearch({ q: query, r: radius, lat: preset.lat, lng: preset.lng });
+    setOverrideLabel(preset.label);
+    toast.success(`Measuring distance from ${preset.label}`);
+    runSearch({ q: query, r: radius, lat: preset.lat, lng: preset.lng, area: areaFilter });
   };
 
   const handleClearOverride = () => {
     setOverrideLat('');
     setOverrideLng('');
-    runSearch({ q: query, r: radius, lat: '', lng: '' });
+    setOverrideLabel('');
+    runSearch({ q: query, r: radius, lat: '', lng: '', area: areaFilter });
   };
 
   const handleUseGPS = () => {
@@ -131,9 +152,10 @@ export function SearchPage() {
         const lng = pos.coords.longitude.toFixed(5);
         setOverrideLat(lat);
         setOverrideLng(lng);
+        setOverrideLabel('Current GPS');
         setLocating(false);
         toast.success('Using your current GPS coordinates');
-        runSearch({ q: query, r: radius, lat, lng });
+        runSearch({ q: query, r: radius, lat, lng, area: areaFilter });
       },
       (geoErr) => {
         setLocating(false);
@@ -170,10 +192,10 @@ export function SearchPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
-              Search Local Spare Stock
+              Search Spare Stock Across Nagpur
             </h1>
             <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-              Fuzzy search tolerates typos &amp; shorthand (e.g., <code className="font-mono text-slate-700">beairng 6204</code>).
+              Covers all Nagpur areas &amp; industrial belts. Fuzzy search tolerates typos &amp; shorthand (e.g., <code className="font-mono text-slate-700">beairng 6204</code>).
             </p>
           </div>
           <Link
@@ -200,7 +222,7 @@ export function SearchPage() {
                 type="button"
                 onClick={() => {
                   setQuery('');
-                  setSearchParams(radius !== '50' ? { radius } : {});
+                  updateUrl('', radius, areaFilter);
                 }}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                 aria-label="Clear search query"
@@ -236,7 +258,7 @@ export function SearchPage() {
             type="button"
             onClick={() => setShowFilters((v) => !v)}
             className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition ${
-              showFilters || hasCoordOverride || conditionFilter !== 'all' || categoryFilter !== 'all'
+              showFilters || hasCoordOverride || areaFilter || conditionFilter !== 'all' || categoryFilter !== 'all'
                 ? 'border-orange-300 bg-orange-50 text-orange-700'
                 : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
             }`}
@@ -252,7 +274,10 @@ export function SearchPage() {
             <MapPin className="h-3.5 w-3.5 text-orange-600" />
             {hasCoordOverride ? (
               <span>
-                Origin: <strong className="font-mono text-slate-800">{overrideLat}, {overrideLng}</strong> (custom override)
+                Origin: <strong className="text-slate-800">{overrideLabel || 'Custom override'}</strong>{' '}
+                <span className="font-mono text-slate-400">
+                  ({overrideLat}, {overrideLng})
+                </span>
               </span>
             ) : isAuthenticated && hasSavedCoords ? (
               <span>
@@ -263,10 +288,20 @@ export function SearchPage() {
               </span>
             ) : (
               <span>
-                No origin location set — distance badges show <code className="font-mono">n/a</code> unless you pick a hub in Filters.
+                No origin location set — distance badges show <code className="font-mono">n/a</code> unless you pick any Nagpur locality in Filters.
               </span>
             )}
           </span>
+          {areaFilter && (
+            <button
+              type="button"
+              onClick={() => handleAreaFilterChange('')}
+              className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-0.5 font-semibold text-orange-700 hover:bg-orange-100"
+            >
+              Area: {areaFilter}
+              <X className="h-3 w-3" />
+            </button>
+          )}
         </div>
 
         {/* Collapsible Filters & GPS Override */}
@@ -277,7 +312,29 @@ export function SearchPage() {
               <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
                 Filter Returned Results
               </p>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label htmlFor="filter-area" className="block text-[11px] font-semibold text-slate-600">
+                    Nagpur Area
+                  </label>
+                  <select
+                    id="filter-area"
+                    value={areaFilter}
+                    onChange={(e) => handleAreaFilterChange(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-800"
+                  >
+                    <option value="">All Nagpur areas</option>
+                    {NAGPUR_AREAS_BY_ZONE.map((zone) => (
+                      <optgroup key={zone.id} label={zone.label}>
+                        {zone.areas.map((a) => (
+                          <option key={a.id} value={a.label}>
+                            {a.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </div>
                 <div>
                   <label htmlFor="filter-condition" className="block text-[11px] font-semibold text-slate-600">
                     Condition
@@ -313,65 +370,60 @@ export function SearchPage() {
                   </select>
                 </div>
               </div>
-              {(conditionFilter !== 'all' || categoryFilter !== 'all') && (
+              {(areaFilter || conditionFilter !== 'all' || categoryFilter !== 'all') && (
                 <button
                   type="button"
                   onClick={() => {
                     setConditionFilter('all');
                     setCategoryFilter('all');
+                    if (areaFilter) handleAreaFilterChange('');
                   }}
                   className="text-xs font-semibold text-orange-600 hover:underline"
                 >
-                  Reset category/condition filters
+                  Reset area/category/condition filters
                 </button>
               )}
             </div>
 
-            {/* Optional GPS / MIDC Override */}
+            {/* Optional GPS / Nagpur Area Distance Override */}
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                  Location Override
+                  Distance From (Nagpur Location)
                 </p>
-                <button
-                  type="button"
-                  onClick={handleUseGPS}
-                  disabled={locating}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-orange-400 hover:text-orange-700"
-                >
-                  {locating ? (
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                  ) : (
-                    <LocateFixed className="h-3 w-3 text-orange-600" />
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleUseGPS}
+                    disabled={locating}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-orange-400 hover:text-orange-700"
+                  >
+                    {locating ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <LocateFixed className="h-3 w-3 text-orange-600" />
+                    )}
+                    Use GPS
+                  </button>
+                  {hasCoordOverride && (
+                    <button
+                      type="button"
+                      onClick={handleClearOverride}
+                      className="rounded-md px-2 py-1 text-[11px] font-semibold text-slate-500 hover:bg-slate-200 hover:text-slate-800"
+                    >
+                      Clear
+                    </button>
                   )}
-                  Use GPS
-                </button>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {MIDC_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => handlePresetLocation(preset)}
-                    className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
-                      overrideLat === preset.lat && overrideLng === preset.lng
-                        ? 'border-orange-600 bg-orange-600 text-white'
-                        : 'border-slate-300 bg-white text-slate-700 hover:border-orange-400'
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-                {hasCoordOverride && (
-                  <button
-                    type="button"
-                    onClick={handleClearOverride}
-                    className="rounded-full px-2.5 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-200 hover:text-slate-800"
-                  >
-                    Clear override
-                  </button>
-                )}
-              </div>
+              <NagpurAreaPicker
+                selectedLat={overrideLat}
+                selectedLng={overrideLng}
+                selectedLabel={overrideLabel}
+                onSelect={handlePresetLocation}
+                selectLabel="Measure distance from any Nagpur area"
+                compact
+              />
             </div>
           </div>
         )}
@@ -392,7 +444,12 @@ export function SearchPage() {
                   {' '}for <span className="text-orange-700">&ldquo;{lastSearchedQ}&rdquo;</span>
                 </>
               )}
-              {radius === '0' ? ' (Anywhere)' : ` within ${radius} km`}
+              {areaFilter && (
+                <>
+                  {' '}in <span className="text-slate-900">{areaFilter}</span>
+                </>
+              )}
+              {radius === '0' ? ' (All Nagpur / Anywhere)' : ` within ${radius} km`}
             </>
           )}
         </p>
@@ -407,7 +464,7 @@ export function SearchPage() {
             <p className="mt-0.5 text-sm">{error}</p>
             <button
               type="button"
-              onClick={() => runSearch({ q: query, r: radius, lat: overrideLat, lng: overrideLng })}
+              onClick={() => runSearch({ q: query, r: radius, lat: overrideLat, lng: overrideLng, area: areaFilter })}
               className="mt-3 rounded-lg bg-red-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-red-800"
             >
               Retry Search
@@ -451,9 +508,20 @@ export function SearchPage() {
           <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
             {results.length > 0
               ? 'Your category or condition filter hid the returned items. Try clearing those filters.'
-              : 'Try expanding the radius to "Anywhere", checking the part number, or posting an urgent request so nearby suppliers respond directly.'}
+              : areaFilter
+                ? `No stocked parts matched in "${areaFilter}". Try clearing the area filter or searching all of Nagpur.`
+                : 'Try expanding the radius to "All Nagpur / Anywhere", checking the part number, or posting an urgent request so nearby suppliers respond directly.'}
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            {areaFilter && results.length === 0 && (
+              <button
+                type="button"
+                onClick={() => handleAreaFilterChange('')}
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                Search All Nagpur Areas
+              </button>
+            )}
             {radius !== '0' && results.length === 0 && (
               <button
                 type="button"

@@ -10,18 +10,16 @@ export function Logo({ dark = false, compact = false }) {
       {!compact && (
         <span className="flex flex-col leading-none">
           <span
-            className={`text-base font-extrabold tracking-tight ${
-              dark ? 'text-white' : 'text-slate-900'
-            }`}
+            className={`text-base font-extrabold tracking-tight ${dark ? 'text-white' : 'text-slate-900'
+              }`}
           >
             Part<span className="text-orange-600">Finder</span>
           </span>
           <span
-            className={`mt-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] ${
-              dark ? 'text-slate-400' : 'text-slate-500'
-            }`}
+            className={`mt-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] ${dark ? 'text-slate-400' : 'text-slate-500'
+              }`}
           >
-            Nagpur MIDC
+            Nagpur
           </span>
         </span>
       )}

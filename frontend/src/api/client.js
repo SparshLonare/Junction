@@ -180,13 +180,14 @@ export const api = {
     }),
 
   // Search (optionalAuth — token attached automatically if stored)
-  search: ({ q, lat, lng, radius, signal } = {}) =>
+  search: ({ q, lat, lng, radius, area, signal } = {}) =>
     request('/search', {
       params: {
         q,
         lat,
         lng,
         radius,
+        area,
       },
       skipUnauthorized: true,
       signal,

@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { getDefaultRouteForRole, useAuth } from '../context/AuthContext';
-import { MIDC_PRESETS } from '../utils/format';
+import { findNagpurArea, NAGPUR_AREAS } from '../data/nagpurAreas';
+import { NagpurAreaPicker } from '../components/NagpurAreaPicker';
 import { Logo } from '../components/Logo';
 
 export function RegisterPage() {
@@ -45,14 +46,27 @@ export function RegisterPage() {
     if (error) setError('');
   };
 
-  const applyPreset = (preset) => {
+  const applyAreaPreset = (preset) => {
     setForm((prev) => ({
       ...prev,
-      area: prev.area || preset.label,
+      area: preset.label,
       lat: preset.lat,
       lng: preset.lng,
     }));
     toast.success(`Location set to ${preset.label}`);
+  };
+
+  const handleAreaInputChange = (e) => {
+    const val = e.target.value;
+    const match = findNagpurArea(val);
+    setForm((prev) => ({
+      ...prev,
+      area: val,
+      // Auto-fill coords when user picks an exact Nagpur locality from datalist
+      lat: match ? match.lat : prev.lat,
+      lng: match ? match.lng : prev.lng,
+    }));
+    if (error) setError('');
   };
 
   const clearCoords = () => {
@@ -346,16 +360,22 @@ export function RegisterPage() {
 
             <div>
               <label htmlFor="reg-area" className="block text-xs font-semibold text-slate-700">
-                Industrial Area / Locality <span className="text-slate-400">(optional)</span>
+                Nagpur Area / Locality <span className="text-slate-400">(optional)</span>
               </label>
               <input
                 id="reg-area"
                 type="text"
+                list="nagpur-areas-datalist"
                 value={form.area}
-                onChange={setField('area')}
-                placeholder="e.g., Hingna MIDC, Butibori MIDC, MIHAN"
+                onChange={handleAreaInputChange}
+                placeholder="e.g., Sitabuldi, Itwari, Lakadganj, Dharampeth, Hingna MIDC..."
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm shadow-xs focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
               />
+              <datalist id="nagpur-areas-datalist">
+                {NAGPUR_AREAS.map((area) => (
+                  <option key={area.id} value={area.label} />
+                ))}
+              </datalist>
             </div>
           </div>
 
@@ -383,35 +403,29 @@ export function RegisterPage() {
               </button>
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-semibold text-slate-500">Nagpur MIDC presets:</span>
-              {MIDC_PRESETS.map((preset) => {
-                const isSelected = form.lat === preset.lat && form.lng === preset.lng;
-                return (
+            <div className="mt-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-slate-500">
+                  All Nagpur localities (Central, West, East, North, South &amp; Industrial Belts):
+                </span>
+                {(form.lat || form.lng) && (
                   <button
-                    key={preset.id}
                     type="button"
-                    onClick={() => applyPreset(preset)}
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
-                      isSelected
-                        ? 'border-orange-600 bg-orange-600 text-white'
-                        : 'border-slate-300 bg-white text-slate-700 hover:border-orange-400 hover:text-orange-700'
-                    }`}
+                    onClick={clearCoords}
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-slate-500 hover:bg-slate-200 hover:text-slate-800"
                   >
-                    {preset.label}
+                    <X className="h-3 w-3" />
+                    Clear coords
                   </button>
-                );
-              })}
-              {(form.lat || form.lng) && (
-                <button
-                  type="button"
-                  onClick={clearCoords}
-                  className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-200 hover:text-slate-800"
-                >
-                  <X className="h-3 w-3" />
-                  Clear
-                </button>
-              )}
+                )}
+              </div>
+              <NagpurAreaPicker
+                selectedLat={form.lat}
+                selectedLng={form.lng}
+                selectedLabel={form.area}
+                onSelect={applyAreaPreset}
+                selectLabel="Select a Nagpur area"
+              />
             </div>
 
             <div className="mt-3 grid grid-cols-2 gap-3">

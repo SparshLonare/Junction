@@ -249,7 +249,7 @@ export function Layout({ children }) {
           <div className="flex items-center gap-2">
             <span className="font-bold text-slate-800">PartFinder</span>
             <span>·</span>
-            <span>Emergency Industrial Spare Parts Network — Hingna MIDC, Butibori MIDC &amp; MIHAN</span>
+            <span>Spare Parts &amp; Surplus Network — Across All Areas of Nagpur</span>
           </div>
           <div className="flex items-center gap-4">
             <Link to="/search" className="hover:text-slate-900">

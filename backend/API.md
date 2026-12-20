@@ -26,8 +26,9 @@ Both roles can list stock and search. Locations are `{ lat, lng }`.
 Upload column names are flexible: name/part/item/description, part no/code/pn, qty/quantity/stock, rate/price, category, condition.
 
 ## Search (token optional)
-`GET /search?q=beairng 6204&lat=21.09&lng=78.99&radius=50`
+`GET /search?q=beairng 6204&lat=21.147&lng=79.086&radius=50&area=Sitabuldi`
 - `lat`/`lng` default to the logged-in user's location. `radius` in km (default 50, `0` = no limit).
+- `area` (optional) filters by supplier area/locality (case-insensitive substring match) before the 50-result cap.
 - Typos are fine. Results are sorted by relevance, then distance.
 ```json
 { "count": 2, "results": [
@@ -54,5 +55,5 @@ Contact buttons: use the supplier's `phone` for `tel:` and `https://wa.me/91<pho
 `estimatedHoursSaved` is an estimate against an assumed baseline search time (default 48 h). Label it as an estimate in the UI.
 
 ## Demo logins (after `npm run seed`)
-Password for all: `demo1234`. `factory1@demo.com` to `factory4@demo.com`, `supplier1@demo.com` to `supplier8@demo.com`.
-`factory1` already has one open critical request. Seed data is fake and coordinates are approximate.
+Password for all: `demo1234`. `factory1@demo.com` to `factory6@demo.com`, `supplier1@demo.com` to `supplier14@demo.com` spanning Central, West, East, North, South Nagpur and industrial belts (Hingna MIDC, Butibori MIDC, MIHAN, Kalmeshwar, Kamptee, Wadi, etc.).
+`factory1` (Hingna MIDC) has one open critical request and `factory4` (Kalamna Market) has one open high request. Seed data is fake and coordinates are approximate.
