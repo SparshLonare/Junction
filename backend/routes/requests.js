@@ -1,0 +1,112 @@
+import { Router } from 'express';
+import Request from '../models/Request.js';
+import Response from '../models/Response.js';
+import { protect } from '../middleware/auth.js';
+import { searchParts } from '../utils/search.js';
+import { haversineKm, hasCoords } from '../utils/geo.js';
+
+const router = Router();
+const URGENCY_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
+const PUBLIC_USER = 'businessName phone area location role';
+
+// Factory posts an urgent request. Response includes instant matches from nearby stock.
+router.post('/', protect, async (req, res) => {
+  const { partName, partNumber, quantity, urgency, neededBy, note } = req.body;
+  if (!partName) return res.status(400).json({ message: 'partName is required' });
+  const request = await Request.create({
+    requester: req.user._id, partName, partNumber, quantity: quantity ?? 1,
+    urgency, neededBy: neededBy || null, note,
+  });
+  const loc = req.user.location || {};
+  const base = { lat: loc.lat, lng: loc.lng, radius: 50, excludeOwner: req.user._id, limit: 5 };
+  const byName = await searchParts({ ...base, q: partName });
+  const byNumber = partNumber ? await searchParts({ ...base, q: partNumber }) : [];
+  const seen = new Set();
+  const matches = [...byNumber, ...byName].filter((m) => !seen.has(String(m._id)) && seen.add(String(m._id))).slice(0, 5);
+  res.status(201).json({ request, matches });
+});
+
+router.get('/mine', protect, async (req, res) => {
+  const requests = await Request.find({ requester: req.user._id }).sort({ createdAt: -1 }).lean();
+  const counts = await Response.aggregate([
+    { $match: { request: { $in: requests.map((r) => r._id) } } },
+    { $group: { _id: '$request', n: { $sum: 1 } } },
+  ]);
+  const map = new Map(counts.map((c) => [String(c._id), c.n]));
+  res.json(requests.map((r) => ({ ...r, responseCount: map.get(String(r._id)) || 0 })));
+});
+
+// Open requests from other businesses within ?radius= km (default 50) of the logged-in user.
+router.get('/nearby', protect, async (req, res) => {
+  const radius = req.query.radius !== undefined ? Number(req.query.radius) : 50;
+  const me = req.user.location;
+  const open = await Request.find({ status: 'open', requester: { $ne: req.user._id } })
+    .populate('requester', PUBLIC_USER)
+    .sort({ createdAt: -1 })
+    .lean();
+  const mine = await Response.find({ supplier: req.user._id, request: { $in: open.map((r) => r._id) } }).lean();
+  const responded = new Set(mine.map((m) => String(m.request)));
+
+  let list = open.map((r) => ({
+    ...r,
+    distanceKm:
+      hasCoords(me) && hasCoords(r.requester?.location)
+        ? Math.round(haversineKm(me.lat, me.lng, r.requester.location.lat, r.requester.location.lng) * 10) / 10
+        : null,
+    alreadyResponded: responded.has(String(r._id)),
+  }));
+  if (hasCoords(me) && radius > 0) list = list.filter((r) => r.distanceKm === null || r.distanceKm <= radius);
+  list.sort((a, b) => URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency] || new Date(b.createdAt) - new Date(a.createdAt));
+  res.json(list);
+});
+
+// Requester sees all responses (with supplier contact). Others only see their own.
+router.get('/:id', protect, async (req, res) => {
+  const request = await Request.findById(req.params.id).populate('requester', PUBLIC_USER).lean();
+  if (!request) return res.status(404).json({ message: 'Request not found' });
+  const isOwner = String(request.requester._id) === String(req.user._id);
+  const filter = isOwner ? { request: request._id } : { request: request._id, supplier: req.user._id };
+  const responses = await Response.find(filter)
+    .populate('supplier', PUBLIC_USER)
+    .populate('part', 'name partNumber quantity condition price')
+    .sort({ createdAt: 1 })
+    .lean();
+  res.json({ request, responses });
+});
+
+// Supplier taps "I have it".
+router.post('/:id/respond', protect, async (req, res) => {
+  const request = await Request.findById(req.params.id);
+  if (!request) return res.status(404).json({ message: 'Request not found' });
+  if (String(request.requester) === String(req.user._id)) {
+    return res.status(400).json({ message: 'You cannot respond to your own request' });
+  }
+  if (!['open', 'matched'].includes(request.status)) {
+    return res.status(400).json({ message: 'This request is closed' });
+  }
+  if (await Response.findOne({ request: request._id, supplier: req.user._id })) {
+    return res.status(409).json({ message: 'You already responded to this request' });
+  }
+  const { partId, note, price } = req.body;
+  const response = await Response.create({
+    request: request._id, supplier: req.user._id,
+    part: partId || null, note, price: price ?? null,
+  });
+  res.status(201).json(response);
+});
+
+// Requester updates status: open | matched | fulfilled | cancelled
+router.patch('/:id/status', protect, async (req, res) => {
+  const { status } = req.body;
+  if (!['open', 'matched', 'fulfilled', 'cancelled'].includes(status)) {
+    return res.status(400).json({ message: 'Invalid status' });
+  }
+  const request = await Request.findOne({ _id: req.params.id, requester: req.user._id });
+  if (!request) return res.status(404).json({ message: 'Request not found' });
+  request.status = status;
+  request.fulfilledAt = status === 'fulfilled' ? new Date() : null;
+  await request.save();
+  res.json(request);
+});
+
+export default router;
