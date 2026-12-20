@@ -1,22 +1,57 @@
 import Fuse from 'fuse.js';
 import Part from '../models/Part.js';
+import User from '../models/User.js';
 import { haversineKm, hasCoords } from './geo.js';
 
 export const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 // Fuzzy search over everyone's in-stock parts, sorted by relevance bucket then distance.
-export async function searchParts({ q, lat, lng, radius = 50, area, excludeOwner, limit = 50 }) {
-  const parts = await Part.find({ quantity: { $gt: 0 } })
-    .populate('owner', 'businessName phone area location role')
+export async function searchParts({
+  q,
+  lat,
+  lng,
+  radius = 50,
+  area,
+  excludeOwner,
+  includePhone = true,
+  limit = 50,
+}) {
+  const areaQuery = String(area || '').trim();
+  const dbQuery = { quantity: { $gt: 0 } };
+  if (excludeOwner) {
+    dbQuery.owner = { $ne: excludeOwner };
+  }
+  if (areaQuery) {
+    const matchedOwners = await User.find({
+      area: { $regex: escapeRegex(areaQuery), $options: 'i' },
+    })
+      .select('_id')
+      .lean();
+    if (matchedOwners.length === 0) return [];
+    const ids = matchedOwners
+      .map((u) => u._id)
+      .filter((id) => !excludeOwner || String(id) !== String(excludeOwner));
+    if (ids.length === 0) return [];
+    dbQuery.owner = { $in: ids };
+  }
+
+  const ownerFields = includePhone
+    ? 'businessName phone area location role'
+    : 'businessName area location role';
+
+  const parts = await Part.find(dbQuery)
+    .populate('owner', ownerFields)
     .lean();
 
   const origin = { lat: Number(lat), lng: Number(lng) };
   const useGeo = hasCoords(origin);
-  const areaQuery = String(area || '').trim().toLowerCase();
 
   let items = parts
-    .filter((p) => p.owner && (!excludeOwner || String(p.owner._id) !== String(excludeOwner)))
-    .filter((p) => !areaQuery || String(p.owner.area || '').toLowerCase().includes(areaQuery))
+    .filter((p) => p.owner)
     .map((p) => ({
       ...p,
       pn: norm(p.partNumber),

@@ -15,4 +15,6 @@ const requestSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+requestSchema.index({ status: 1, createdAt: -1 });
+
 export default mongoose.model('Request', requestSchema);

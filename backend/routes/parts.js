@@ -5,7 +5,23 @@ import Part from '../models/Part.js';
 import { protect } from '../middleware/auth.js';
 
 const router = Router();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+const ALLOWED_UPLOAD_EXTS = ['.xlsx', '.xls', '.csv'];
+const MAX_UPLOAD_ROWS = 5000;
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter(req, file, cb) {
+    const name = String(file.originalname || '').toLowerCase();
+    const ok = ALLOWED_UPLOAD_EXTS.some((ext) => name.endsWith(ext));
+    if (!ok) {
+      const err = new Error('Only .xlsx, .xls, and .csv files are allowed');
+      err.status = 400;
+      return cb(err, false);
+    }
+    return cb(null, true);
+  },
+});
 
 const ALIASES = {
   name: ['name', 'partname', 'part', 'item', 'itemname', 'description', 'material'],
@@ -36,7 +52,7 @@ router.get('/mine', protect, async (req, res) => {
 });
 
 router.post('/', protect, async (req, res) => {
-  const { name, partNumber, category, quantity, condition, price } = req.body;
+  const { name, partNumber, category, quantity, condition, price } = req.body || {};
   if (!name) return res.status(400).json({ message: 'name is required' });
   const part = await Part.create({
     owner: req.user._id, name, partNumber, category, condition,
@@ -51,23 +67,31 @@ router.post('/upload', protect, upload.single('file'), async (req, res) => {
   let rows;
   try {
     const wb = XLSX.read(req.file.buffer, { type: 'buffer' });
+    if (!wb.SheetNames.length) {
+      return res.status(400).json({ message: 'That file does not contain any sheets' });
+    }
     rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
   } catch {
     return res.status(400).json({ message: 'Could not read that file' });
+  }
+  if (rows.length > MAX_UPLOAD_ROWS) {
+    return res.status(400).json({ message: `Too many rows (max ${MAX_UPLOAD_ROWS} per upload)` });
   }
   const docs = [];
   let skipped = 0;
   for (const row of rows) {
     const name = String(pick(row, 'name')).trim();
     if (!name) { skipped++; continue; }
-    const qty = Number(pick(row, 'quantity'));
-    const price = Number(pick(row, 'price'));
+    const rawQty = pick(row, 'quantity');
+    const qty = String(rawQty).trim() === '' ? 1 : Number(rawQty);
+    const rawPrice = pick(row, 'price');
+    const price = String(rawPrice).trim() === '' ? NaN : Number(rawPrice);
     docs.push({
       owner: req.user._id,
       name,
       partNumber: String(pick(row, 'partNumber')).trim(),
       category: String(pick(row, 'category')).trim(),
-      quantity: Number.isFinite(qty) && qty >= 0 ? qty : 1,
+      quantity: Number.isFinite(qty) && qty >= 0 ? Math.floor(qty) : 1,
       price: Number.isFinite(price) && price > 0 ? price : null,
       condition: normCondition(pick(row, 'condition')),
     });
@@ -79,8 +103,9 @@ router.post('/upload', protect, upload.single('file'), async (req, res) => {
 router.put('/:id', protect, async (req, res) => {
   const part = await Part.findOne({ _id: req.params.id, owner: req.user._id });
   if (!part) return res.status(404).json({ message: 'Part not found' });
+  const body = req.body || {};
   for (const f of ['name', 'partNumber', 'category', 'quantity', 'condition', 'price']) {
-    if (req.body[f] !== undefined) part[f] = req.body[f];
+    if (body[f] !== undefined) part[f] = body[f];
   }
   await part.save();
   res.json(part);

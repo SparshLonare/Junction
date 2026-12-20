@@ -18,6 +18,9 @@ import { toast } from 'sonner';
 import { getDefaultRouteForRole, useAuth } from '../context/AuthContext';
 import { Logo } from '../components/Logo';
 
+const SHOW_DEMO_ACCOUNTS =
+  import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true' || import.meta.env.DEV;
+
 const DEMO_ACCOUNTS = [
   {
     role: 'factory',
@@ -259,7 +262,8 @@ export function LoginPage() {
             </Link>
           </p>
 
-          {/* Clearly Labeled Demo Quick-Login Helper */}
+          {/* Demo Quick-Login Helper (shown in dev or when VITE_ENABLE_DEMO_LOGIN=true) */}
+          {SHOW_DEMO_ACCOUNTS && (
           <div className="mt-7 overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-50">
             <button
               type="button"
@@ -319,6 +323,7 @@ export function LoginPage() {
               </div>
             )}
           </div>
+          )}
         </div>
       </div>
     </div>

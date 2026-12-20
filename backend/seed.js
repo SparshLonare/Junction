@@ -3,7 +3,9 @@
 // Coordinates are approximate. Run: npm run seed
 import 'dotenv/config';
 import dns from 'node:dns';
-dns.setServers(['8.8.8.8', '1.1.1.1']);
+if (process.env.USE_PUBLIC_DNS === 'true') {
+  dns.setServers(['8.8.8.8', '1.1.1.1']);
+}
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import User from './models/User.js';

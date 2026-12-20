@@ -195,7 +195,7 @@ export function SearchPage() {
               Search Spare Stock Across Nagpur
             </h1>
             <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-              Covers all Nagpur areas &amp; industrial belts. Fuzzy search tolerates typos &amp; shorthand (e.g., <code className="font-mono text-slate-700">beairng 6204</code>).
+              Covers all Nagpur areas &amp; industrial belts. Fuzzy search tolerates typos &amp; shorthand (e.g., <code className="font-mono text-slate-700">6204 bearing</code>).
             </p>
           </div>
           <Link

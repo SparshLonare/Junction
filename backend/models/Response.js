@@ -11,4 +11,6 @@ const responseSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+responseSchema.index({ request: 1, supplier: 1 }, { unique: true });
+
 export default mongoose.model('Response', responseSchema);

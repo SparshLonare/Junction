@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: partfinder-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: USE_PUBLIC_DNS
+        value: "false"
+      - key: BASELINE_DOWNTIME_HOURS
+        value: "48"
+      - key: REQUIRE_AUTH_FOR_CONTACTS
+        value: "false"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false

@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
+import Part from '../models/Part.js';
 import Request from '../models/Request.js';
 import Response from '../models/Response.js';
 import { protect } from '../middleware/auth.js';
@@ -11,11 +13,28 @@ const PUBLIC_USER = 'businessName phone area location role';
 
 // Factory posts an urgent request. Response includes instant matches from nearby stock.
 router.post('/', protect, async (req, res) => {
-  const { partName, partNumber, quantity, urgency, neededBy, note } = req.body;
+  const { partName, partNumber, quantity, urgency, neededBy, note } = req.body || {};
   if (!partName) return res.status(400).json({ message: 'partName is required' });
+  let parsedNeededBy = null;
+  if (neededBy) {
+    const d = new Date(neededBy);
+    if (Number.isNaN(d.getTime())) {
+      return res.status(400).json({ message: 'Invalid neededBy date' });
+    }
+    parsedNeededBy = d;
+  }
+  const qty = quantity === undefined || quantity === null || quantity === '' ? 1 : Number(quantity);
+  if (!Number.isFinite(qty) || qty < 1) {
+    return res.status(400).json({ message: 'quantity must be at least 1' });
+  }
   const request = await Request.create({
-    requester: req.user._id, partName, partNumber, quantity: quantity ?? 1,
-    urgency, neededBy: neededBy || null, note,
+    requester: req.user._id,
+    partName,
+    partNumber,
+    quantity: Math.floor(qty),
+    urgency,
+    neededBy: parsedNeededBy,
+    note,
   });
   const loc = req.user.location || {};
   const base = { lat: loc.lat, lng: loc.lng, radius: 50, excludeOwner: req.user._id, limit: 5 };
@@ -38,7 +57,10 @@ router.get('/mine', protect, async (req, res) => {
 
 // Open requests from other businesses within ?radius= km (default 50) of the logged-in user.
 router.get('/nearby', protect, async (req, res) => {
-  const radius = req.query.radius !== undefined ? Number(req.query.radius) : 50;
+  const rawRadius = req.query.radius;
+  const parsedRadius =
+    rawRadius !== undefined && String(rawRadius).trim() !== '' ? Number(rawRadius) : 50;
+  const radius = Number.isFinite(parsedRadius) && parsedRadius >= 0 ? parsedRadius : 50;
   const me = req.user.location;
   const open = await Request.find({ status: 'open', requester: { $ne: req.user._id } })
     .populate('requester', PUBLIC_USER)
@@ -87,17 +109,41 @@ router.post('/:id/respond', protect, async (req, res) => {
   if (await Response.findOne({ request: request._id, supplier: req.user._id })) {
     return res.status(409).json({ message: 'You already responded to this request' });
   }
-  const { partId, note, price } = req.body;
+  const { partId, note, price } = req.body || {};
+  let validPartId = null;
+  if (partId !== undefined && partId !== null && String(partId).trim() !== '') {
+    if (!mongoose.isValidObjectId(partId)) {
+      return res.status(400).json({ message: 'Invalid partId' });
+    }
+    const ownPart = await Part.findOne({ _id: partId, owner: req.user._id }).select('_id');
+    if (!ownPart) {
+      return res.status(400).json({ message: 'Linked part must belong to your own inventory' });
+    }
+    validPartId = ownPart._id;
+  }
+
+  let validPrice = null;
+  if (price !== undefined && price !== null && String(price).trim() !== '') {
+    const pNum = Number(price);
+    if (!Number.isFinite(pNum) || pNum < 0) {
+      return res.status(400).json({ message: 'price must be a non-negative number' });
+    }
+    validPrice = pNum > 0 ? pNum : null;
+  }
+
   const response = await Response.create({
-    request: request._id, supplier: req.user._id,
-    part: partId || null, note, price: price ?? null,
+    request: request._id,
+    supplier: req.user._id,
+    part: validPartId,
+    note: note ? String(note).trim() : '',
+    price: validPrice,
   });
   res.status(201).json(response);
 });
 
 // Requester updates status: open | matched | fulfilled | cancelled
 router.patch('/:id/status', protect, async (req, res) => {
-  const { status } = req.body;
+  const { status } = req.body || {};
   if (!['open', 'matched', 'fulfilled', 'cancelled'].includes(status)) {
     return res.status(400).json({ message: 'Invalid status' });
   }

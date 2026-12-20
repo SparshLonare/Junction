@@ -145,13 +145,13 @@ export function UploadStockModal({ open, onClose, onUpload }) {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
-          {/* Blank Qty Warning (Section 6 gotcha #9) */}
+          {/* Upload Tips */}
           <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
             <div>
               <p className="font-semibold">Include a positive numeric Qty column</p>
               <p className="mt-0.5 leading-relaxed text-amber-800">
-                Rows with a blank <strong>Qty</strong> cell are saved as <code className="rounded bg-amber-100 px-1 font-mono">0</code>, which hides them from buyer search results. Only the <strong>first worksheet</strong> of an Excel file is parsed.
+                Blank <strong>Qty</strong> cells default to <code className="rounded bg-amber-100 px-1 font-mono">1</code>; rows set to <code className="rounded bg-amber-100 px-1 font-mono">0</code> are hidden from buyer search results. Only the <strong>first worksheet</strong> of an Excel file is parsed (max 5,000 rows).
               </p>
             </div>
           </div>

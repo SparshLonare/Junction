@@ -6,7 +6,7 @@ const partSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     partNumber: { type: String, default: '', trim: true },
     category: { type: String, default: '', trim: true },
-    quantity: { type: Number, default: 1, min: 0 },
+    quantity: { type: Number, default: 1, min: 0, index: true },
     condition: { type: String, enum: ['new', 'used', 'refurbished'], default: 'new' },
     price: { type: Number, default: null },
   },
