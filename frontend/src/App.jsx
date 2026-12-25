@@ -15,6 +15,7 @@ import { RequestDetailPage } from './pages/RequestDetailPage';
 import { BlindInvitesPage } from './pages/BlindInvitesPage';
 import { BlindOffersPage } from './pages/BlindOffersPage';
 import { HubDeskPage } from './pages/HubDeskPage';
+import { NotificationsPage } from './pages/NotificationsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 export default function App() {
@@ -107,6 +108,14 @@ export default function App() {
               element={
                 <ProtectedRoute>
                   <HubDeskPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/notifications"
+              element={
+                <ProtectedRoute>
+                  <NotificationsPage />
                 </ProtectedRoute>
               }
             />

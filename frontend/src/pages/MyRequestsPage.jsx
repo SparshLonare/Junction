@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Clock,
   Lock,
+  Eye,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { formatDateTime, formatRelativeTime } from '../utils/format';
@@ -128,6 +129,12 @@ export function MyRequestsPage() {
                       {isBlind && <AnonymousBadge />}
                       <UrgencyBadge urgency={req.urgency} />
                       <StatusBadge status={req.status} />
+                      {req.status === 'open' && req.watch !== false && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                          <Eye className="h-3 w-3" />
+                          Watching
+                        </span>
+                      )}
                       <span className="text-xs text-slate-400">
                         Posted {formatRelativeTime(req.createdAt)}
                       </span>

@@ -236,4 +236,18 @@ export const api = {
     request('/blind/hub/drop', { method: 'POST', body: { code: String(code || '').trim() } }),
   confirmHubPickup: (code) =>
     request(`/blind/hub/pickup`, { method: 'POST', body: { code: String(code || '').trim() } }),
+
+  // In-app Notifications (protected — user-scoped)
+  getNotifications: ({ unread, limit } = {}) =>
+    request('/notifications', {
+      params: {
+        unread: unread ? 'true' : undefined,
+        limit,
+      },
+    }),
+  getUnreadNotificationCount: () => request('/notifications/unread-count'),
+  markNotificationRead: (id) =>
+    request(`/notifications/${id}/read`, { method: 'PATCH' }),
+  markAllNotificationsRead: () =>
+    request('/notifications/read-all', { method: 'POST' }),
 };

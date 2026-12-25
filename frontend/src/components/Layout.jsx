@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { Logo } from './Logo';
 import { RoleBadge } from './Badges';
+import { NotificationBell } from './NotificationBell';
 
 function getNavItems(user) {
   const role = user?.role;
@@ -128,30 +129,33 @@ export function Layout({ children }) {
                 </Link>
               </div>
             ) : (
-              <div className="hidden items-center gap-3 md:flex">
-                <div className="flex flex-col items-end leading-tight">
-                  <span className="max-w-[190px] truncate text-sm font-semibold text-slate-900">
-                    {user?.businessName}
-                  </span>
-                  <div className="mt-0.5 flex items-center gap-1.5">
-                    <RoleBadge role={user?.role} />
-                    {user?.area && (
-                      <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-slate-500">
-                        <MapPin className="h-3 w-3" />
-                        {user.area}
-                      </span>
-                    )}
+              <div className="flex items-center gap-2 sm:gap-3">
+                <NotificationBell key={user?._id || 'anon'} />
+                <div className="hidden items-center gap-3 md:flex">
+                  <div className="flex flex-col items-end leading-tight">
+                    <span className="max-w-[190px] truncate text-sm font-semibold text-slate-900">
+                      {user?.businessName}
+                    </span>
+                    <div className="mt-0.5 flex items-center gap-1.5">
+                      <RoleBadge role={user?.role} />
+                      {user?.area && (
+                        <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-slate-500">
+                          <MapPin className="h-3 w-3" />
+                          {user.area}
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={logout}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                    title="Log out"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    Logout
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
-                  title="Log out"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  Logout
-                </button>
               </div>
             )}
 

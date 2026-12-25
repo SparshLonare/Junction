@@ -34,6 +34,7 @@ export function NewRequestPage() {
     neededBy: '',
     note: '',
     blind: true,
+    watch: true,
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -81,6 +82,7 @@ export function NewRequestPage() {
       neededBy: neededByIso,
       note: form.note.trim(),
       blind: Boolean(form.blind),
+      watch: Boolean(form.watch),
     };
 
     setSubmitting(true);
@@ -120,6 +122,7 @@ export function NewRequestPage() {
       neededBy: '',
       note: '',
       blind: true,
+      watch: true,
     });
     setError('');
   };
@@ -405,6 +408,24 @@ export function NewRequestPage() {
             type="checkbox"
             checked={form.blind}
             onChange={(e) => setForm((prev) => ({ ...prev, blind: e.target.checked }))}
+            className="mt-1 h-4.5 w-4.5 shrink-0 rounded border-slate-300 text-orange-600 focus:ring-orange-500"
+          />
+        </label>
+
+        {/* Watch Mode Toggle */}
+        <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 transition hover:border-slate-300">
+          <div className="min-w-0">
+            <span className="text-sm font-semibold text-slate-900">
+              Notify me when a matching part gets listed
+            </span>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Watch mode alerts you for 7 days if matching public stock is newly added or restocked within 50 km.
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            checked={form.watch}
+            onChange={(e) => setForm((prev) => ({ ...prev, watch: e.target.checked }))}
             className="mt-1 h-4.5 w-4.5 shrink-0 rounded border-slate-300 text-orange-600 focus:ring-orange-500"
           />
         </label>
