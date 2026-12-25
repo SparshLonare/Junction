@@ -8,6 +8,7 @@ import {
   AlertCircle,
   Loader2,
   CheckCircle2,
+  Lock,
 } from 'lucide-react';
 import { UPLOAD_ALLOWED_EXTENSIONS, UPLOAD_MAX_BYTES } from '../utils/format';
 
@@ -44,6 +45,7 @@ export function UploadStockModal({ open, onClose, onUpload }) {
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
   const [result, setResult] = useState(null);
+  const [isPrivate, setIsPrivate] = useState(false);
   const inputRef = useRef(null);
 
   if (!open) return null;
@@ -53,6 +55,7 @@ export function UploadStockModal({ open, onClose, onUpload }) {
     setSelectedFile(null);
     setError('');
     setResult(null);
+    setIsPrivate(false);
     onClose();
   };
 
@@ -99,7 +102,7 @@ export function UploadStockModal({ open, onClose, onUpload }) {
     setUploading(true);
     setError('');
     try {
-      const res = await onUpload(selectedFile);
+      const res = await onUpload(selectedFile, isPrivate ? 'blind' : 'public');
       setResult(res);
       setSelectedFile(null);
       if (inputRef.current) inputRef.current.value = '';
@@ -173,6 +176,25 @@ export function UploadStockModal({ open, onClose, onUpload }) {
               Download sample CSV
             </button>
           </div>
+
+          {/* Whole-file Private (competitor-safe) toggle */}
+          <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 transition hover:border-slate-300">
+            <div className="min-w-0">
+              <span className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                <Lock className="h-3.5 w-3.5 text-orange-600" />
+                Private (competitor-safe) for all rows in this file
+              </span>
+              <p className="mt-0.5 text-[11px] text-slate-600">
+                Marks every imported part as blind — hidden from public search and only invited via Blind Match.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={isPrivate}
+              onChange={(e) => setIsPrivate(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-orange-600 focus:ring-orange-500"
+            />
+          </label>
 
           {/* Dropzone */}
           <div

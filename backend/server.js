@@ -7,6 +7,7 @@ import authRoutes from './routes/auth.js';
 import partRoutes from './routes/parts.js';
 import searchRoutes from './routes/search.js';
 import requestRoutes from './routes/requests.js';
+import blindRoutes from './routes/blind.js';
 import statsRoutes from './routes/stats.js';
 import { createRateLimiter, isOriginAllowed, securityHeaders } from './middleware/security.js';
 
@@ -96,6 +97,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/parts', partRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/requests', requestRoutes);
+app.use('/api/blind', blindRoutes);
 app.use('/api/stats', statsRoutes);
 
 app.use((req, res) => res.status(404).json({ message: 'Route not found' }));

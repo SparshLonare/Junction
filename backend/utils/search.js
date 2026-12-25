@@ -18,10 +18,16 @@ export async function searchParts({
   area,
   excludeOwner,
   includePhone = true,
+  visibility = 'public',
   limit = 50,
 }) {
   const areaQuery = String(area || '').trim();
   const dbQuery = { quantity: { $gt: 0 } };
+  if (visibility === 'blind') {
+    dbQuery.visibility = 'blind';
+  } else {
+    dbQuery.visibility = { $ne: 'blind' };
+  }
   if (excludeOwner) {
     dbQuery.owner = { $ne: excludeOwner };
   }

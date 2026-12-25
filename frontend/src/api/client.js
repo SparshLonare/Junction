@@ -198,9 +198,10 @@ export const api = {
   createPart: (payload) => request('/parts', { method: 'POST', body: payload }),
   updatePart: (id, payload) => request(`/parts/${id}`, { method: 'PUT', body: payload }),
   deletePart: (id) => request(`/parts/${id}`, { method: 'DELETE' }),
-  uploadParts: (file) => {
+  uploadParts: (file, visibility = 'public') => {
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('visibility', visibility === 'blind' ? 'blind' : 'public');
     return request('/parts/upload', { method: 'POST', body: formData });
   },
 
@@ -219,4 +220,20 @@ export const api = {
   // Returns unpopulated Request — caller should refetch /requests/:id or merge fields
   updateRequestStatus: (id, status) =>
     request(`/requests/${id}/status`, { method: 'PATCH', body: { status } }),
+
+  // Blind Match (anonymous, consent-based brokered exchange — all protected)
+  getBlindHubs: () => request('/blind/hubs'),
+  getBlindInvites: () => request('/blind/invites'),
+  submitBlindOffer: (id, payload) =>
+    request(`/blind/invites/${id}/offer`, { method: 'POST', body: payload }),
+  declineBlindInvite: (id) =>
+    request(`/blind/invites/${id}/decline`, { method: 'POST' }),
+  getBlindOffers: (requestId) => request(`/blind/requests/${requestId}/offers`),
+  acceptBlindOffer: (offerId, hubId) =>
+    request(`/blind/offers/${offerId}/accept`, { method: 'POST', body: { hubId } }),
+  getHubParcels: () => request('/blind/hub/parcels'),
+  confirmHubDrop: (code) =>
+    request('/blind/hub/drop', { method: 'POST', body: { code: String(code || '').trim() } }),
+  confirmHubPickup: (code) =>
+    request(`/blind/hub/pickup`, { method: 'POST', body: { code: String(code || '').trim() } }),
 };

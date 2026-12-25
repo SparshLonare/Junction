@@ -12,6 +12,7 @@ import User from './models/User.js';
 import Part from './models/Part.js';
 import Request from './models/Request.js';
 import Response from './models/Response.js';
+import BlindMatch from './models/BlindMatch.js';
 
 const PASSWORD = 'demo1234';
 
@@ -24,8 +25,8 @@ const users = [
   { name: 'Meera Joshi', businessName: 'Joshi Fabrication & Works', email: 'factory5@demo.com', role: 'factory', area: 'Kalmeshwar', lat: 21.232, lng: 78.920 },
   { name: 'Sanjay Kale', businessName: 'Kale Plastics & Moulds', email: 'factory6@demo.com', role: 'factory', area: 'Kamptee', lat: 21.214, lng: 79.200 },
   // suppliers: city dealers, wholesale markets, repair shops & surplus across Nagpur
-  { name: 'Vikas Jain', businessName: 'Jain Bearing House', email: 'supplier1@demo.com', role: 'supplier', area: 'Hingna MIDC', lat: 21.112, lng: 78.985 },
-  { name: 'Mohan Gupta', businessName: 'Gupta Industrial Traders', email: 'supplier2@demo.com', role: 'supplier', area: 'Gandhibagh', lat: 21.151, lng: 79.103 },
+  { name: 'Vikas Jain', businessName: 'Jain Bearing House', email: 'supplier1@demo.com', role: 'supplier', area: 'Hingna MIDC', lat: 21.112, lng: 78.985, isHub: true },
+  { name: 'Mohan Gupta', businessName: 'Gupta Industrial Traders', email: 'supplier2@demo.com', role: 'supplier', area: 'Gandhibagh', lat: 21.151, lng: 79.103, isHub: true },
   { name: 'Prakash Wagh', businessName: 'Wagh Hydraulics & Pneumatics', email: 'supplier3@demo.com', role: 'supplier', area: 'Butibori MIDC', lat: 20.940, lng: 79.006 },
   { name: 'Salim Khan', businessName: 'Khan Motor Rewinding & Repairs', email: 'supplier4@demo.com', role: 'supplier', area: 'MIHAN', lat: 21.055, lng: 79.032 },
   { name: 'Deepa Kulkarni', businessName: 'Kulkarni Electricals', email: 'supplier5@demo.com', role: 'supplier', area: 'Sitabuldi', lat: 21.147, lng: 79.086 },
@@ -60,7 +61,13 @@ const catalogue = [
 
 async function seed() {
   await mongoose.connect(process.env.MONGODB_URI);
-  await Promise.all([User.deleteMany(), Part.deleteMany(), Request.deleteMany(), Response.deleteMany()]);
+  await Promise.all([
+    User.deleteMany(),
+    Part.deleteMany(),
+    Request.deleteMany(),
+    Response.deleteMany(),
+    BlindMatch.deleteMany(),
+  ]);
 
   const passwordHash = await bcrypt.hash(PASSWORD, 10);
   const created = await User.insertMany(
@@ -68,6 +75,7 @@ async function seed() {
       name: u.name, businessName: u.businessName, email: u.email, role: u.role, area: u.area,
       phone: `98900000${String(10 + i).padStart(2, '0')}`, passwordHash,
       location: { lat: u.lat, lng: u.lng },
+      isHub: Boolean(u.isHub),
     }))
   );
 
@@ -77,17 +85,45 @@ async function seed() {
     const count = u.role === 'supplier' ? 7 : 2;
     for (let k = 0; k < count; k++) {
       const item = catalogue[(i * 3 + k) % catalogue.length];
+      // Mark factory2's seeded PRX-M18 as private/blind for the Blind Match demo.
+      const isFactory2Sensor = u.email === 'factory2@demo.com' && item.pn === 'PRX-M18';
       parts.push({
         owner: u._id,
         name: item.names[(i + k) % item.names.length],
         partNumber: item.pn,
         category: item.cat,
-        quantity: 2 + ((i * 7 + k * 5) % 30),
+        quantity: isFactory2Sensor ? 6 : 2 + ((i * 7 + k * 5) % 30),
         condition: (i + k) % 5 === 0 ? 'used' : 'new',
         price: Math.round(item.price * (0.9 + ((i + k) % 5) * 0.05)),
+        visibility: isFactory2Sensor ? 'blind' : 'public',
       });
     }
   });
+
+  // Add private (blind) surplus stock on factory2, factory3, and factory4 for Blind Match demos.
+  const byEmail = new Map(created.map((u) => [u.email, u]));
+  const blindDemoStock = [
+    { email: 'factory2@demo.com', name: 'Bearing 6204 2RS', partNumber: '6204-2RS', category: 'Bearings', quantity: 8, condition: 'new', price: 175 },
+    { email: 'factory3@demo.com', name: 'Proximity Sensor M18', partNumber: 'PRX-M18', category: 'Sensors', quantity: 5, condition: 'new', price: 920 },
+    { email: 'factory3@demo.com', name: 'Ball Bearing 6204', partNumber: '6204-2RS', category: 'Bearings', quantity: 10, condition: 'used', price: 150 },
+    { email: 'factory4@demo.com', name: 'M18 prox sensor', partNumber: 'PRX-M18', category: 'Sensors', quantity: 7, condition: 'new', price: 980 },
+    { email: 'factory4@demo.com', name: '6204 brg', partNumber: '6204-2RS', category: 'Bearings', quantity: 4, condition: 'refurbished', price: 160 },
+  ];
+  for (const row of blindDemoStock) {
+    const owner = byEmail.get(row.email);
+    if (!owner) continue;
+    parts.push({
+      owner: owner._id,
+      name: row.name,
+      partNumber: row.partNumber,
+      category: row.category,
+      quantity: row.quantity,
+      condition: row.condition,
+      price: row.price,
+      visibility: 'blind',
+    });
+  }
+
   await Part.insertMany(parts);
 
   // Open requests across Nagpur so the supplier inbox isn't empty at demo start.
@@ -104,7 +140,7 @@ async function seed() {
     },
   ]);
 
-  console.log(`Seeded ${created.length} users and ${parts.length} parts across Nagpur.`);
+  console.log(`Seeded ${created.length} users (${created.filter((u) => u.isHub).length} hubs) and ${parts.length} parts (${parts.filter((p) => p.visibility === 'blind').length} blind) across Nagpur.`);
   console.log(`Demo logins (password: ${PASSWORD}): factory1@demo.com ... factory6@demo.com, supplier1@demo.com ... supplier14@demo.com`);
   await mongoose.disconnect();
 }

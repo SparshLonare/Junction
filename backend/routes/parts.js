@@ -47,23 +47,44 @@ function normCondition(v) {
   return 'new';
 }
 
+const VALID_VISIBILITIES = ['public', 'blind'];
+
+function parseVisibility(v, fallback = 'public') {
+  if (v === undefined || v === null || String(v).trim() === '') return { ok: true, value: fallback };
+  const cleanVal = String(v).trim().toLowerCase();
+  if (!VALID_VISIBILITIES.includes(cleanVal)) {
+    return { ok: false, message: 'visibility must be public or blind' };
+  }
+  return { ok: true, value: cleanVal };
+}
+
 router.get('/mine', protect, async (req, res) => {
   res.json(await Part.find({ owner: req.user._id }).sort({ updatedAt: -1 }));
 });
 
 router.post('/', protect, async (req, res) => {
-  const { name, partNumber, category, quantity, condition, price } = req.body || {};
+  const { name, partNumber, category, quantity, condition, price, visibility } = req.body || {};
   if (!name) return res.status(400).json({ message: 'name is required' });
+  const vis = parseVisibility(visibility, 'public');
+  if (!vis.ok) return res.status(400).json({ message: vis.message });
   const part = await Part.create({
-    owner: req.user._id, name, partNumber, category, condition,
-    quantity: quantity ?? 1, price: price ?? null,
+    owner: req.user._id,
+    name,
+    partNumber,
+    category,
+    condition,
+    quantity: quantity ?? 1,
+    price: price ?? null,
+    visibility: vis.value,
   });
   res.status(201).json(part);
 });
 
-// Excel (.xlsx/.xls) or CSV upload. Form-data field name: "file".
+// Excel (.xlsx/.xls) or CSV upload. Form-data field name: "file". Optional text field: "visibility" ('public'|'blind').
 router.post('/upload', protect, upload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ message: 'Attach a file in the "file" field' });
+  const vis = parseVisibility(req.body?.visibility, 'public');
+  if (!vis.ok) return res.status(400).json({ message: vis.message });
   let rows;
   try {
     const wb = XLSX.read(req.file.buffer, { type: 'buffer' });
@@ -94,6 +115,7 @@ router.post('/upload', protect, upload.single('file'), async (req, res) => {
       quantity: Number.isFinite(qty) && qty >= 0 ? Math.floor(qty) : 1,
       price: Number.isFinite(price) && price > 0 ? price : null,
       condition: normCondition(pick(row, 'condition')),
+      visibility: vis.value,
     });
   }
   const inserted = docs.length ? await Part.insertMany(docs) : [];
@@ -104,6 +126,11 @@ router.put('/:id', protect, async (req, res) => {
   const part = await Part.findOne({ _id: req.params.id, owner: req.user._id });
   if (!part) return res.status(404).json({ message: 'Part not found' });
   const body = req.body || {};
+  if (body.visibility !== undefined) {
+    const vis = parseVisibility(body.visibility);
+    if (!vis.ok) return res.status(400).json({ message: vis.message });
+    part.visibility = vis.value;
+  }
   for (const f of ['name', 'partNumber', 'category', 'quantity', 'condition', 'price']) {
     if (body[f] !== undefined) part[f] = body[f];
   }

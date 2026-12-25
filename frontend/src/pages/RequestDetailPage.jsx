@@ -15,12 +15,14 @@ import {
   XCircle,
   RotateCcw,
   Handshake,
+  Lock,
+  ArrowRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatDateTime, formatINR, formatRelativeTime } from '../utils/format';
-import { ConditionBadge, RoleBadge, StatusBadge, UrgencyBadge } from '../components/Badges';
+import { AnonymousBadge, ConditionBadge, RoleBadge, StatusBadge, UrgencyBadge } from '../components/Badges';
 import { ContactButtons } from '../components/ContactButtons';
 import { RespondModal } from '../components/RespondModal';
 
@@ -182,6 +184,7 @@ export function RequestDetailPage() {
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
+            {request.blind && <AnonymousBadge />}
             <UrgencyBadge urgency={request.urgency} />
             <StatusBadge status={request.status} />
           </div>
@@ -310,7 +313,34 @@ export function RequestDetailPage() {
         )}
       </section>
 
-      {/* Responses Section */}
+      {/* Anonymous Offers Link Section for Blind Requests */}
+      {request.blind && isRequester && (
+        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-orange-400">
+                <Lock className="h-5 w-5" />
+              </span>
+              <div>
+                <h2 className="text-lg font-extrabold text-slate-900">Anonymous Offers (Blind Match)</h2>
+                <p className="mt-0.5 text-sm text-slate-600">
+                  Your anonymous request was routed privately. Open the offers page to review responses, pick a neutral hub, and view your pickup code.
+                </p>
+              </div>
+            </div>
+            <Link
+              to={`/requests/${request._id}/offers`}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-orange-700"
+            >
+              View Anonymous Offers
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </section>
+      )}
+
+      {/* Responses Section (public requests) */}
+      {!request.blind && (
       <section className="mt-6">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-extrabold text-slate-900">
@@ -420,6 +450,7 @@ export function RequestDetailPage() {
           </div>
         )}
       </section>
+      )}
 
       <RespondModal
         open={respondOpen}

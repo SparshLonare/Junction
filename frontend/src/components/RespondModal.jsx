@@ -26,7 +26,9 @@ export function RespondModal({ open, requestItem, onClose, onSubmitted }) {
       .getMyParts()
       .then((parts) => {
         if (!active) return;
-        setMyParts(Array.isArray(parts) ? parts : []);
+        const list = Array.isArray(parts) ? parts : [];
+        // Public requests may only link public parts (never blind/private stock).
+        setMyParts(list.filter((p) => p.visibility !== 'blind'));
       })
       .catch(() => {
         if (!active) return;

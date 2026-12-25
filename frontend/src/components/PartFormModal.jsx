@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X, Loader2, Package, AlertCircle } from 'lucide-react';
+import { X, Loader2, Package, AlertCircle, Lock } from 'lucide-react';
 import { VALID_CONDITIONS } from '../utils/format';
 
 const EMPTY_FORM = {
@@ -9,6 +9,7 @@ const EMPTY_FORM = {
   quantity: '1',
   condition: 'new',
   price: '',
+  visibility: 'public',
 };
 
 const SUGGESTED_CATEGORIES = [
@@ -42,6 +43,7 @@ export function PartFormModal({ open, initialPart, onClose, onSave }) {
         quantity: initialPart.quantity !== undefined && initialPart.quantity !== null ? String(initialPart.quantity) : '0',
         condition: VALID_CONDITIONS.includes(initialPart.condition) ? initialPart.condition : 'new',
         price: initialPart.price !== undefined && initialPart.price !== null ? String(initialPart.price) : '',
+        visibility: initialPart.visibility === 'blind' ? 'blind' : 'public',
       });
     } else {
       setForm(EMPTY_FORM);
@@ -92,6 +94,7 @@ export function PartFormModal({ open, initialPart, onClose, onSave }) {
       quantity: Math.floor(qtyNum),
       condition: form.condition,
       price: priceVal,
+      visibility: form.visibility === 'blind' ? 'blind' : 'public',
     };
 
     setSaving(true);
@@ -252,6 +255,30 @@ export function PartFormModal({ open, initialPart, onClose, onSave }) {
               />
             </div>
           </div>
+
+          {/* Private (competitor-safe) toggle */}
+          <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 transition hover:border-slate-300">
+            <div className="min-w-0">
+              <span className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                <Lock className="h-3.5 w-3.5 text-orange-600" />
+                Private (competitor-safe)
+              </span>
+              <p className="mt-0.5 text-[11px] text-slate-600">
+                Hidden from public search. Only routed anonymously through Blind Match invites.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={form.visibility === 'blind'}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  visibility: e.target.checked ? 'blind' : 'public',
+                }))
+              }
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-orange-600 focus:ring-orange-500"
+            />
+          </label>
 
           <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
             <button

@@ -9,10 +9,11 @@ import {
   AlertCircle,
   RefreshCw,
   Clock,
+  Lock,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { formatDateTime, formatRelativeTime } from '../utils/format';
-import { StatusBadge, UrgencyBadge } from '../components/Badges';
+import { AnonymousBadge, StatusBadge, UrgencyBadge } from '../components/Badges';
 
 export function MyRequestsPage() {
   const [requests, setRequests] = useState([]);
@@ -108,67 +109,97 @@ export function MyRequestsPage() {
 
       {!loading && !error && requests.length > 0 && (
         <div className="mt-5 space-y-3">
-          {requests.map((req) => (
-            <Link
-              key={req._id}
-              to={`/requests/${req._id}`}
-              className="group block rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-orange-300 hover:shadow-sm sm:p-5"
-            >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <UrgencyBadge urgency={req.urgency} />
-                    <StatusBadge status={req.status} />
-                    <span className="text-xs text-slate-400">
-                      Posted {formatRelativeTime(req.createdAt)}
-                    </span>
+          {requests.map((req) => {
+            const isBlind = Boolean(req.blind);
+            const targetPath = isBlind ? `/requests/${req._id}/offers` : `/requests/${req._id}`;
+            const count = isBlind ? req.offerCount ?? 0 : req.responseCount ?? 0;
+            const countLabel = isBlind
+              ? `${count} ${count === 1 ? 'offer' : 'offers'}`
+              : `${count} ${count === 1 ? 'response' : 'responses'}`;
+
+            return (
+              <div
+                key={req._id}
+                className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-orange-300 hover:shadow-sm sm:p-5"
+              >
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isBlind && <AnonymousBadge />}
+                      <UrgencyBadge urgency={req.urgency} />
+                      <StatusBadge status={req.status} />
+                      <span className="text-xs text-slate-400">
+                        Posted {formatRelativeTime(req.createdAt)}
+                      </span>
+                    </div>
+
+                    <Link
+                      to={targetPath}
+                      className="mt-2.5 block text-lg font-bold text-slate-900 group-hover:text-orange-700"
+                    >
+                      {req.partName}
+                    </Link>
+
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                      {req.partNumber && (
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-medium text-slate-700">
+                          #{req.partNumber}
+                        </span>
+                      )}
+                      <span>
+                        Qty: <strong className="font-mono text-slate-900">{req.quantity}</strong>
+                      </span>
+                      {req.neededBy && (
+                        <span className="inline-flex items-center gap-1 text-amber-700">
+                          <Clock className="h-3 w-3" />
+                          Needed by {formatDateTime(req.neededBy)}
+                        </span>
+                      )}
+                    </div>
+
+                    {req.note && (
+                      <p className="mt-2 line-clamp-2 text-sm text-slate-600">{req.note}</p>
+                    )}
                   </div>
 
-                  <h2 className="mt-2.5 text-lg font-bold text-slate-900 group-hover:text-orange-700">
-                    {req.partName}
-                  </h2>
-
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                    {req.partNumber && (
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-medium text-slate-700">
-                        #{req.partNumber}
-                      </span>
-                    )}
-                    <span>
-                      Qty: <strong className="font-mono text-slate-900">{req.quantity}</strong>
+                  <div className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 pt-3 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                        count > 0
+                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {isBlind ? (
+                        <Lock className="h-3.5 w-3.5" />
+                      ) : (
+                        <MessageSquare className="h-3.5 w-3.5" />
+                      )}
+                      {countLabel}
                     </span>
-                    {req.neededBy && (
-                      <span className="inline-flex items-center gap-1 text-amber-700">
-                        <Clock className="h-3 w-3" />
-                        Needed by {formatDateTime(req.neededBy)}
-                      </span>
-                    )}
+
+                    <div className="flex items-center gap-3">
+                      {isBlind && (
+                        <Link
+                          to={`/requests/${req._id}`}
+                          className="text-xs font-semibold text-slate-500 hover:text-slate-900"
+                        >
+                          Details
+                        </Link>
+                      )}
+                      <Link
+                        to={targetPath}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-orange-600 hover:text-orange-700"
+                      >
+                        {isBlind ? 'View Offers' : 'View details'}
+                        <ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+                      </Link>
+                    </div>
                   </div>
-
-                  {req.note && (
-                    <p className="mt-2 line-clamp-2 text-sm text-slate-600">{req.note}</p>
-                  )}
-                </div>
-
-                <div className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 pt-3 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
-                      req.responseCount > 0
-                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    <MessageSquare className="h-3.5 w-3.5" />
-                    {req.responseCount ?? 0} {req.responseCount === 1 ? 'response' : 'responses'}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 group-hover:text-orange-600">
-                    View details
-                    <ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
-                  </span>
                 </div>
               </div>
-            </Link>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

@@ -10,6 +10,7 @@ const userSchema = new mongoose.Schema(
     phone: { type: String, required: true, trim: true },
     area: { type: String, default: '' },
     location: { lat: Number, lng: Number },
+    isHub: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

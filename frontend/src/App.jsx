@@ -12,6 +12,9 @@ import { NewRequestPage } from './pages/NewRequestPage';
 import { MyRequestsPage } from './pages/MyRequestsPage';
 import { NearbyRequestsPage } from './pages/NearbyRequestsPage';
 import { RequestDetailPage } from './pages/RequestDetailPage';
+import { BlindInvitesPage } from './pages/BlindInvitesPage';
+import { BlindOffersPage } from './pages/BlindOffersPage';
+import { HubDeskPage } from './pages/HubDeskPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 export default function App() {
@@ -76,10 +79,34 @@ export default function App() {
               }
             />
             <Route
+              path="/requests/:id/offers"
+              element={
+                <ProtectedRoute>
+                  <BlindOffersPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/requests/:id"
               element={
                 <ProtectedRoute>
                   <RequestDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/blind/invites"
+              element={
+                <ProtectedRoute>
+                  <BlindInvitesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/hub"
+              element={
+                <ProtectedRoute>
+                  <HubDeskPage />
                 </ProtectedRoute>
               }
             />

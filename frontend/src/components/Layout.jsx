@@ -10,28 +10,38 @@ import {
   Menu,
   X,
   MapPin,
+  EyeOff,
+  Warehouse,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Logo } from './Logo';
 import { RoleBadge } from './Badges';
 
-function getNavItems(role) {
-  if (role === 'supplier') {
-    return [
-      { to: '/requests/nearby', label: 'Nearby Requests', shortLabel: 'Nearby', icon: Radar },
-      { to: '/inventory', label: 'My Stock', shortLabel: 'Stock', icon: Package },
-      { to: '/search', label: 'Search', shortLabel: 'Search', icon: Search },
-      { to: '/requests/mine', label: 'My Requests', shortLabel: 'Mine', icon: ClipboardList },
-      { to: '/requests/new', label: 'Post Urgent', shortLabel: 'Post', icon: PlusCircle, accent: true },
-    ];
+function getNavItems(user) {
+  const role = user?.role;
+  const items =
+    role === 'supplier'
+      ? [
+          { to: '/requests/nearby', label: 'Nearby', shortLabel: 'Nearby', icon: Radar },
+          { to: '/inventory', label: 'My Stock', shortLabel: 'Stock', icon: Package },
+          { to: '/search', label: 'Search', shortLabel: 'Search', icon: Search },
+          { to: '/blind/invites', label: 'Blind Invites', shortLabel: 'Blind', icon: EyeOff },
+          { to: '/requests/mine', label: 'My Requests', shortLabel: 'Mine', icon: ClipboardList },
+          { to: '/requests/new', label: 'Post Urgent', shortLabel: 'Post', icon: PlusCircle, accent: true },
+        ]
+      : [
+          { to: '/search', label: 'Search', shortLabel: 'Search', icon: Search },
+          { to: '/requests/mine', label: 'My Requests', shortLabel: 'Requests', icon: ClipboardList },
+          { to: '/blind/invites', label: 'Blind Invites', shortLabel: 'Blind', icon: EyeOff },
+          { to: '/requests/new', label: 'Post Urgent', shortLabel: 'Post', icon: PlusCircle, accent: true },
+          { to: '/requests/nearby', label: 'Nearby', shortLabel: 'Nearby', icon: Radar },
+          { to: '/inventory', label: 'My Stock', shortLabel: 'Stock', icon: Package },
+        ];
+
+  if (user?.isHub) {
+    items.push({ to: '/hub', label: 'Hub Desk', shortLabel: 'Hub', icon: Warehouse });
   }
-  return [
-    { to: '/search', label: 'Search', shortLabel: 'Search', icon: Search },
-    { to: '/requests/mine', label: 'My Requests', shortLabel: 'Requests', icon: ClipboardList },
-    { to: '/requests/new', label: 'Post Urgent', shortLabel: 'Post', icon: PlusCircle, accent: true },
-    { to: '/requests/nearby', label: 'Nearby Requests', shortLabel: 'Nearby', icon: Radar },
-    { to: '/inventory', label: 'My Stock', shortLabel: 'Stock', icon: Package },
-  ];
+  return items;
 }
 
 export function Layout({ children }) {
@@ -43,7 +53,7 @@ export function Layout({ children }) {
     setMobileOpen(false);
   }, [location.pathname]);
 
-  const navItems = isAuthenticated ? getNavItems(user?.role) : [];
+  const navItems = isAuthenticated ? getNavItems(user) : [];
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50">
@@ -56,7 +66,7 @@ export function Layout({ children }) {
             </Link>
 
             {/* Desktop navigation */}
-            <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary navigation">
+            <nav className="hidden items-center gap-0.5 lg:flex" aria-label="Primary navigation">
               {!isAuthenticated ? (
                 <NavLink
                   to="/search"
@@ -76,16 +86,16 @@ export function Layout({ children }) {
                   <NavLink
                     key={to}
                     to={to}
-                    end={to === '/requests/mine' || to === '/requests/nearby' || to === '/requests/new'}
+                    end={to === '/requests/mine' || to === '/requests/nearby' || to === '/requests/new' || to === '/blind/invites' || to === '/hub'}
                     className={({ isActive }) => {
                       if (accent) {
-                        return `inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                        return `inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold whitespace-nowrap transition xl:text-sm ${
                           isActive
                             ? 'bg-orange-700 text-white shadow-xs'
                             : 'bg-orange-600 text-white shadow-xs hover:bg-orange-700'
                         }`;
                       }
-                      return `inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition ${
+                      return `inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium whitespace-nowrap transition xl:text-sm ${
                         isActive
                           ? 'bg-slate-900 text-white'
                           : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -182,7 +192,7 @@ export function Layout({ children }) {
                     <NavLink
                       key={to}
                       to={to}
-                      end={to === '/requests/mine' || to === '/requests/nearby' || to === '/requests/new'}
+                      end={to === '/requests/mine' || to === '/requests/nearby' || to === '/requests/new' || to === '/blind/invites' || to === '/hub'}
                       className={({ isActive }) => {
                         if (accent) {
                           return 'flex items-center gap-2.5 rounded-lg bg-orange-600 px-3.5 py-2.5 text-sm font-semibold text-white';
@@ -284,14 +294,14 @@ export function Layout({ children }) {
           className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-md lg:hidden"
           aria-label="Mobile bottom navigation"
         >
-          <div className="grid grid-cols-5">
+          <div className="flex overflow-x-auto">
             {navItems.map(({ to, shortLabel, icon: Icon, accent }) => (
               <NavLink
                 key={to}
                 to={to}
-                end={to === '/requests/mine' || to === '/requests/nearby' || to === '/requests/new'}
+                end={to === '/requests/mine' || to === '/requests/nearby' || to === '/requests/new' || to === '/blind/invites' || to === '/hub'}
                 className={({ isActive }) =>
-                  `flex flex-col items-center justify-center gap-1 py-2 text-[10px] font-semibold transition ${
+                  `flex min-w-[58px] flex-1 flex-col items-center justify-center gap-1 py-2 text-[10px] font-semibold transition ${
                     accent
                       ? isActive
                         ? 'text-orange-700'

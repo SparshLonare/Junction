@@ -13,7 +13,7 @@ import {
 import { toast } from 'sonner';
 import { api } from '../api/client';
 import { formatINR, formatRelativeTime } from '../utils/format';
-import { ConditionBadge } from '../components/Badges';
+import { ConditionBadge, PrivateBadge } from '../components/Badges';
 import { PartFormModal } from '../components/PartFormModal';
 import { UploadStockModal } from '../components/UploadStockModal';
 
@@ -23,6 +23,7 @@ export function InventoryPage() {
   const [error, setError] = useState('');
   const [searchText, setSearchText] = useState('');
   const [conditionFilter, setConditionFilter] = useState('all');
+  const [visibilityFilter, setVisibilityFilter] = useState('all');
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingPart, setEditingPart] = useState(null);
@@ -52,6 +53,8 @@ export function InventoryPage() {
     const q = searchText.trim().toLowerCase();
     return parts.filter((p) => {
       if (conditionFilter !== 'all' && p.condition !== conditionFilter) return false;
+      if (visibilityFilter === 'blind' && p.visibility !== 'blind') return false;
+      if (visibilityFilter === 'public' && p.visibility === 'blind') return false;
       if (!q) return true;
       return (
         String(p.name || '').toLowerCase().includes(q) ||
@@ -59,13 +62,14 @@ export function InventoryPage() {
         String(p.category || '').toLowerCase().includes(q)
       );
     });
-  }, [parts, searchText, conditionFilter]);
+  }, [parts, searchText, conditionFilter, visibilityFilter]);
 
   const stats = useMemo(() => {
     const total = parts.length;
-    const active = parts.filter((p) => Number(p.quantity) > 0).length;
-    const outOfStock = total - active;
-    return { total, active, outOfStock };
+    const active = parts.filter((p) => Number(p.quantity) > 0 && p.visibility !== 'blind').length;
+    const blindCount = parts.filter((p) => p.visibility === 'blind').length;
+    const outOfStock = parts.filter((p) => Number(p.quantity) === 0).length;
+    return { total, active, blindCount, outOfStock };
   }, [parts]);
 
   const handleSavePart = async (payload) => {
@@ -94,10 +98,10 @@ export function InventoryPage() {
     }
   };
 
-  const handleUpload = async (file) => {
-    const res = await api.uploadParts(file);
+  const handleUpload = async (file, visibility = 'public') => {
+    const res = await api.uploadParts(file, visibility);
     toast.success(
-      `Imported ${res.inserted} part${res.inserted === 1 ? '' : 's'}${
+      `Imported ${res.inserted} ${visibility === 'blind' ? 'private ' : ''}part${res.inserted === 1 ? '' : 's'}${
         res.skipped ? ` (${res.skipped} skipped)` : ''
       }`
     );
@@ -140,7 +144,7 @@ export function InventoryPage() {
       </div>
 
       {/* Mini Summary Strip */}
-      <div className="mt-5 grid grid-cols-3 gap-3">
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total SKUs</p>
           <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">{stats.total}</p>
@@ -148,6 +152,10 @@ export function InventoryPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Live in Search</p>
           <p className="mt-1 text-2xl font-extrabold text-emerald-700 tabular-nums">{stats.active}</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-700">Private (Blind)</p>
+          <p className="mt-1 text-2xl font-extrabold text-slate-900 tabular-nums">{stats.blindCount}</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Qty 0 (Hidden)</p>
@@ -167,7 +175,17 @@ export function InventoryPage() {
             className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
           />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={visibilityFilter}
+            onChange={(e) => setVisibilityFilter(e.target.value)}
+            aria-label="Filter by visibility"
+            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 focus:border-orange-500 focus:outline-none"
+          >
+            <option value="all">All visibility</option>
+            <option value="public">Public</option>
+            <option value="blind">Private (Blind)</option>
+          </select>
           <select
             value={conditionFilter}
             onChange={(e) => setConditionFilter(e.target.value)}
@@ -260,6 +278,7 @@ export function InventoryPage() {
             onClick={() => {
               setSearchText('');
               setConditionFilter('all');
+              setVisibilityFilter('all');
             }}
             className="mt-2 text-xs font-bold text-orange-600 hover:underline"
           >
@@ -297,7 +316,12 @@ export function InventoryPage() {
                           Number(part.quantity) === 0 ? 'opacity-70' : ''
                         }`}
                       >
-                        <td className="px-4 py-3 font-semibold text-slate-900">{part.name}</td>
+                        <td className="px-4 py-3 font-semibold text-slate-900">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span>{part.name}</span>
+                            {part.visibility === 'blind' && <PrivateBadge />}
+                          </div>
+                        </td>
                         <td className="px-4 py-3 font-mono text-xs text-slate-600">
                           {part.partNumber || '—'}
                         </td>
@@ -384,7 +408,10 @@ export function InventoryPage() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="font-bold text-slate-900">{part.name}</h3>
+                      <h3 className="flex flex-wrap items-center gap-1.5 font-bold text-slate-900">
+                        <span>{part.name}</span>
+                        {part.visibility === 'blind' && <PrivateBadge />}
+                      </h3>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                         {part.partNumber && (
                           <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-700">

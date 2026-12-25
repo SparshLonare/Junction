@@ -9,6 +9,7 @@ const partSchema = new mongoose.Schema(
     quantity: { type: Number, default: 1, min: 0, index: true },
     condition: { type: String, enum: ['new', 'used', 'refurbished'], default: 'new' },
     price: { type: Number, default: null },
+    visibility: { type: String, enum: ['public', 'blind'], default: 'public', index: true },
   },
   { timestamps: true }
 );
