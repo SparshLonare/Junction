@@ -5,6 +5,7 @@ import Request from '../models/Request.js';
 import User from '../models/User.js';
 import { protect } from '../middleware/auth.js';
 import { distanceBand, generateSixDigitCode } from '../utils/blind.js';
+import { createNotification } from '../utils/notify.js';
 
 const router = Router();
 const URGENCY_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -163,7 +164,7 @@ router.post('/invites/:id/offer', async (req, res) => {
     return res.status(400).json({ message: 'Invalid id' });
   }
   const match = await BlindMatch.findOne({ _id: req.params.id, holder: req.user._id })
-    .populate('request', '_id partName partNumber quantity urgency neededBy status')
+    .populate('request', '_id requester partName partNumber quantity urgency neededBy status')
     .populate('part', '_id name partNumber quantity condition')
     .populate('hub', '_id businessName area location phone');
   if (!match) {
@@ -215,6 +216,17 @@ router.post('/invites/:id/offer', async (req, res) => {
   match.offeredAt = new Date();
   await match.save();
 
+  // Notify requester without revealing any holder identity, area, part id, or stock total.
+  void createNotification({
+    user: match.request.requester,
+    type: 'offer_received',
+    title: `New anonymous offer from ${match.alias}`,
+    body: `Offer for ${match.request.partName}: qty ${match.quantity} at ₹${match.price}.`,
+    link: `/requests/${match.request._id}/offers`,
+    data: { requestId: match.request._id, matchId: match._id },
+    dedupeKey: `offer:${match._id}:${match.offeredAt.getTime()}`,
+  });
+
   res.json(formatInviteForHolder(match));
 });
 
@@ -223,7 +235,7 @@ router.post('/invites/:id/decline', async (req, res) => {
     return res.status(400).json({ message: 'Invalid id' });
   }
   const match = await BlindMatch.findOne({ _id: req.params.id, holder: req.user._id })
-    .populate('request', '_id partName partNumber quantity urgency neededBy status')
+    .populate('request', '_id requester partName partNumber quantity urgency neededBy status')
     .populate('part', '_id name partNumber quantity condition')
     .populate('hub', '_id businessName area location phone');
   if (!match) {
@@ -345,6 +357,14 @@ router.post('/offers/:id/accept', async (req, res) => {
     return res.status(409).json({ message: 'This offer could not be accepted. Please refresh and try again.' });
   }
 
+  const rejectedOffers = await BlindMatch.find({
+    request: match.request._id,
+    _id: { $ne: match._id },
+    status: 'offered',
+  })
+    .select('_id holder')
+    .lean();
+
   await Promise.all([
     Request.findByIdAndUpdate(match.request._id, { status: 'matched' }),
     BlindMatch.updateMany(
@@ -356,6 +376,30 @@ router.post('/offers/:id/accept', async (req, res) => {
       { $set: { status: 'rejected' } }
     ),
   ]);
+
+  // Notify accepted holder (no requester details, code stays inside Blind Invites page).
+  void createNotification({
+    user: match.holder,
+    type: 'offer_accepted',
+    title: 'Your anonymous offer was accepted',
+    body: `Drop off at ${hub.businessName}. Your drop-off code is on your Blind Invites page.`,
+    link: '/blind/invites',
+    data: { matchId: match._id },
+    dedupeKey: `accept:${match._id}`,
+  });
+
+  // Notify holders whose competing offers were rejected.
+  for (const r of rejectedOffers) {
+    void createNotification({
+      user: r.holder,
+      type: 'offer_rejected',
+      title: 'Anonymous offer not selected',
+      body: 'Another offer was selected for the anonymous request.',
+      link: '/blind/invites',
+      data: { matchId: r._id },
+      dedupeKey: `reject:${r._id}`,
+    });
+  }
 
   res.json({
     offer: formatOfferForRequester({ ...updated, hub }),
@@ -403,7 +447,7 @@ router.post('/hub/drop', requireHub, async (req, res) => {
     hub: req.user._id,
     status: 'accepted',
     dropCode: cleanCode,
-  }).populate('request', 'partName');
+  }).populate('request', 'partName requester');
 
   if (!match) {
     return res.status(404).json({ message: 'No pending drop-off found for that code' });
@@ -412,6 +456,18 @@ router.post('/hub/drop', requireHub, async (req, res) => {
   match.status = 'dropped';
   match.droppedAt = new Date();
   await match.save();
+
+  if (match.request?.requester) {
+    void createNotification({
+      user: match.request.requester,
+      type: 'part_at_hub',
+      title: 'Your part is at the hub',
+      body: `${match.request.partName} (qty ${match.quantity}) has been dropped off and is ready for pickup.`,
+      link: `/requests/${match.request._id}/offers`,
+      data: { requestId: match.request._id, matchId: match._id },
+      dedupeKey: `drop:${match._id}`,
+    });
+  }
 
   res.json({
     partName: match.request?.partName || 'Part',
@@ -429,7 +485,7 @@ router.post('/hub/pickup', requireHub, async (req, res) => {
     hub: req.user._id,
     status: 'dropped',
     pickupCode: cleanCode,
-  }).populate('request', 'partName');
+  }).populate('request', 'partName requester');
 
   if (!match) {
     return res.status(404).json({ message: 'No dropped-off parcel found for that pickup code' });
@@ -446,6 +502,27 @@ router.post('/hub/pickup', requireHub, async (req, res) => {
       fulfilledAt: now,
     });
   }
+
+  if (match.request?.requester) {
+    void createNotification({
+      user: match.request.requester,
+      type: 'deal_completed',
+      title: 'Anonymous exchange completed',
+      body: `${match.request.partName} (qty ${match.quantity}) has been collected and your request is fulfilled.`,
+      link: `/requests/${match.request._id}/offers`,
+      data: { requestId: match.request._id, matchId: match._id },
+      dedupeKey: `done:req:${match._id}`,
+    });
+  }
+  void createNotification({
+    user: match.holder,
+    type: 'deal_completed',
+    title: 'Anonymous exchange completed',
+    body: `Your dropped-off parcel (qty ${match.quantity}) has been collected from the hub.`,
+    link: '/blind/invites',
+    data: { matchId: match._id },
+    dedupeKey: `done:hold:${match._id}`,
+  });
 
   res.json({
     partName: match.request?.partName || 'Part',

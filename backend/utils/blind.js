@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import BlindMatch from '../models/BlindMatch.js';
 import { searchParts } from './search.js';
+import { createNotification } from './notify.js';
 
 export function distanceBand(distanceKm) {
   if (distanceKm === null || distanceKm === undefined || !Number.isFinite(Number(distanceKm))) {
@@ -86,12 +87,31 @@ export async function routeBlindRequest(request, requester) {
     });
   }
 
+  let inserted = [];
   try {
-    await BlindMatch.insertMany(docs, { ordered: false });
+    inserted = await BlindMatch.insertMany(docs, { ordered: false });
   } catch (err) {
     // Ignore duplicate key errors from concurrent routing attempts.
+    if (err?.insertedDocs && Array.isArray(err.insertedDocs)) {
+      inserted = err.insertedDocs;
+    }
     if (err?.code !== 11000 && err?.writeErrors?.some((we) => we.code !== 11000)) {
       throw err;
     }
   }
+
+  // Notify each newly invited holder without exposing any requester details.
+  await Promise.allSettled(
+    inserted.map((doc) =>
+      createNotification({
+        user: doc.holder,
+        type: 'blind_invite',
+        title: 'New blind invite',
+        body: 'An anonymous request matches your private stock',
+        link: '/blind/invites',
+        data: { matchId: doc._id },
+        dedupeKey: `blindinv:${request._id}:${doc.holder}`,
+      })
+    )
+  );
 }

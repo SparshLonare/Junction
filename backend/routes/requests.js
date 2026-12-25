@@ -7,6 +7,7 @@ import BlindMatch from '../models/BlindMatch.js';
 import { protect } from '../middleware/auth.js';
 import { searchParts } from '../utils/search.js';
 import { routeBlindRequest } from '../utils/blind.js';
+import { createNotification, notifyMatchingHolders } from '../utils/notify.js';
 import { haversineKm, hasCoords } from '../utils/geo.js';
 
 const router = Router();
@@ -17,7 +18,7 @@ const VISIBLE_OFFER_STATUSES = ['offered', 'accepted', 'dropped', 'completed'];
 
 // Factory posts an urgent request. Response includes instant matches from nearby public stock.
 router.post('/', protect, async (req, res) => {
-  const { partName, partNumber, quantity, urgency, neededBy, note, blind } = req.body || {};
+  const { partName, partNumber, quantity, urgency, neededBy, note, blind, watch } = req.body || {};
   if (!partName) return res.status(400).json({ message: 'partName is required' });
   let parsedNeededBy = null;
   if (neededBy) {
@@ -33,6 +34,7 @@ router.post('/', protect, async (req, res) => {
   }
 
   const isBlind = blind === true;
+  const shouldWatch = watch === false ? false : true;
   if (isBlind) {
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
     const recentCount = await Request.countDocuments({
@@ -56,10 +58,14 @@ router.post('/', protect, async (req, res) => {
     neededBy: parsedNeededBy,
     note,
     blind: isBlind,
+    watch: shouldWatch,
   });
 
   if (isBlind) {
     await routeBlindRequest(request, req.user);
+  } else {
+    // Fire-and-forget so notification latency never slows or fails request creation.
+    void notifyMatchingHolders(request, req.user);
   }
 
   // Matches stay strictly public-only. Never expose blind parts or holder counts.
@@ -208,6 +214,17 @@ router.post('/:id/respond', protect, async (req, res) => {
     note: note ? String(note).trim() : '',
     price: validPrice,
   });
+
+  void createNotification({
+    user: request.requester,
+    type: 'response_received',
+    title: `New response for ${request.partName}`,
+    body: `${req.user.businessName} responded "I have it"${validPrice ? ` (₹${validPrice})` : ''}.`,
+    link: `/requests/${request._id}`,
+    data: { requestId: request._id },
+    dedupeKey: `resp:${response._id}`,
+  });
+
   res.status(201).json(response);
 });
 

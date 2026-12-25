@@ -42,7 +42,7 @@ Parts with `visibility: "blind"` never appear in `/api/search`, public request `
 ## Urgent requests (protected)
 | Method | Route | Notes |
 |---|---|---|
-| POST | /requests | body: `partName` (required), `partNumber, quantity, urgency (low/medium/high/critical), neededBy (ISO date), note, blind (boolean)`. Returns `{ request, matches }` (plus `anonymous: true` when `blind: true`), where `matches` is up to 5 nearby public in-stock parts. Anonymous requests are rate-limited to **6 per hour per user** (`429`) and routed internally with no holder counts returned |
+| POST | /requests | body: `partName` (required), `partNumber, quantity, urgency (low/medium/high/critical), neededBy (ISO date), note, blind (boolean), watch (boolean, default true)`. Returns `{ request, matches }` (plus `anonymous: true` when `blind: true`), where `matches` is up to 5 nearby public in-stock parts. Anonymous requests are rate-limited to **6 per hour per user** (`429`) and routed internally with no holder counts returned. Public requests trigger `request_match` notifications to matching public-stock holders; blind requests trigger `blind_invite` notifications (no requester details) |
 | GET | /requests/mine | my requests, each with `responseCount`; anonymous (`blind: true`) requests also include `offerCount` (only offered/accepted/dropped/completed) |
 | GET | /requests/nearby?radius=50 | open **public** requests from others near me, critical first. Anonymous requests are excluded |
 | GET | /requests/:id | `{ request, responses }`. Anonymous requests return `404` to anyone except the owner |
@@ -81,6 +81,25 @@ Contact buttons: use the supplier's `phone` for `tel:` and `https://wa.me/91<pho
 3. `factory1@demo.com` opens **View Anonymous Offers**, sees only `Holder-XXXX` offers (no identities), accepts one, and picks `supplier1@demo.com` (Jain Bearing House) as the hub.
 4. `factory1@demo.com` sees the **pickup code**; `factory2@demo.com` sees the **drop code** and hub address.
 5. `supplier1@demo.com` opens **Hub Desk**, confirms drop-off with the drop code, then confirms pickup with the pickup code. The request becomes `fulfilled`.
+
+## Notifications (protected, user-scoped)
+Users can **only** read or mark their own notifications (requests targeting another user's notification ID return `404`).
+
+| Method | Route | Notes |
+|---|---|---|
+| GET | /notifications?unread=true&limit=30 | Returns `{ items, unreadCount }`, newest first (`limit` clamped 1..100). Each item: `_id, type, title, body, link, data, readAt, createdAt` |
+| GET | /notifications/unread-count | Returns `{ unreadCount }` (lightweight endpoint for polling) |
+| PATCH | /notifications/:id/read | Marks a single notification owned by the caller as read. Returns `{ item, unreadCount }` |
+| POST | /notifications/read-all | Marks all unread notifications of the caller as read. Returns `{ unreadCount: 0 }` |
+
+Notification `type` enum: `request_match`, `response_received`, `part_available`, `offer_received`, `offer_accepted`, `offer_rejected`, `part_at_hub`, `deal_completed`, `blind_invite`.
+
+### Notification Privacy Rules
+- `request_match` only runs for non-blind requests against `public` stock.
+- `part_available` (watch mode when `watch: true`, `open`, last 7 days, within 50 km) only fires for `public` parts.
+- When a `blind` part is added/uploaded/restocked, **no requester is ever notified**; if a matching request is also `blind`, a `BlindMatch` invite is created for the holder and only the holder receives `blind_invite`. Blind parts never trigger notifications for non-blind requests.
+- Blind-flow notification text never contains the other party's name, phone, area, part id, stock total, or drop/pickup codes (`offer_accepted` names only the neutral broker hub and directs the holder to Blind Invites for the code).
+- Notification failures are caught and logged server-side so primary requests, uploads, and offers never fail.
 
 ## Dashboard (public)
 `GET /stats` returns `{ totalRequests, openRequests, fulfilledRequests, avgFirstResponseMinutes, estimatedHoursSaved, baselineHours }`.

@@ -8,6 +8,7 @@ import partRoutes from './routes/parts.js';
 import searchRoutes from './routes/search.js';
 import requestRoutes from './routes/requests.js';
 import blindRoutes from './routes/blind.js';
+import notificationRoutes from './routes/notifications.js';
 import statsRoutes from './routes/stats.js';
 import { createRateLimiter, isOriginAllowed, securityHeaders } from './middleware/security.js';
 
@@ -72,7 +73,7 @@ app.use(express.json({ limit: '100kb' }));
 
 const apiLimiter = createRateLimiter({
   windowMs: 60 * 1000,
-  max: 180,
+  max: 300,
   message: 'Too many API requests, please slow down.',
   skip: (req) => req.path === '/health',
 });
@@ -98,6 +99,7 @@ app.use('/api/parts', partRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/requests', requestRoutes);
 app.use('/api/blind', blindRoutes);
+app.use('/api/notifications', notificationRoutes);
 app.use('/api/stats', statsRoutes);
 
 app.use((req, res) => res.status(404).json({ message: 'Route not found' }));

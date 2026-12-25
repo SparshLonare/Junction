@@ -3,6 +3,7 @@ import multer from 'multer';
 import * as XLSX from 'xlsx';
 import Part from '../models/Part.js';
 import { protect } from '../middleware/auth.js';
+import { notifyWatchersForPart } from '../utils/notify.js';
 
 const router = Router();
 const ALLOWED_UPLOAD_EXTS = ['.xlsx', '.xls', '.csv'];
@@ -77,6 +78,9 @@ router.post('/', protect, async (req, res) => {
     price: price ?? null,
     visibility: vis.value,
   });
+  if (part.quantity > 0) {
+    void notifyWatchersForPart(part, req.user);
+  }
   res.status(201).json(part);
 });
 
@@ -119,6 +123,14 @@ router.post('/upload', protect, upload.single('file'), async (req, res) => {
     });
   }
   const inserted = docs.length ? await Part.insertMany(docs) : [];
+  const watchTargets = inserted.filter((p) => p.quantity > 0).slice(0, 200);
+  if (watchTargets.length > 0) {
+    setImmediate(async () => {
+      for (const p of watchTargets) {
+        await notifyWatchersForPart(p, req.user);
+      }
+    });
+  }
   res.status(201).json({ inserted: inserted.length, skipped });
 });
 
@@ -131,10 +143,19 @@ router.put('/:id', protect, async (req, res) => {
     if (!vis.ok) return res.status(400).json({ message: vis.message });
     part.visibility = vis.value;
   }
+  const prevQty = part.quantity;
+  const prevName = part.name;
+  const prevPartNumber = part.partNumber;
   for (const f of ['name', 'partNumber', 'category', 'quantity', 'condition', 'price']) {
     if (body[f] !== undefined) part[f] = body[f];
   }
   await part.save();
+
+  const becameAvailable = prevQty === 0 && part.quantity > 0;
+  const detailsChanged = part.name !== prevName || part.partNumber !== prevPartNumber;
+  if (part.quantity > 0 && (becameAvailable || detailsChanged)) {
+    void notifyWatchersForPart(part, req.user);
+  }
   res.json(part);
 });
 

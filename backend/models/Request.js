@@ -11,6 +11,7 @@ const requestSchema = new mongoose.Schema(
     note: { type: String, default: '' },
     status: { type: String, enum: ['open', 'matched', 'fulfilled', 'cancelled'], default: 'open' },
     blind: { type: Boolean, default: false, index: true },
+    watch: { type: Boolean, default: true },
     fulfilledAt: { type: Date, default: null },
   },
   { timestamps: true }

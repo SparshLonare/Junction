@@ -13,6 +13,7 @@ import Part from './models/Part.js';
 import Request from './models/Request.js';
 import Response from './models/Response.js';
 import BlindMatch from './models/BlindMatch.js';
+import Notification from './models/Notification.js';
 
 const PASSWORD = 'demo1234';
 
@@ -67,6 +68,7 @@ async function seed() {
     Request.deleteMany(),
     Response.deleteMany(),
     BlindMatch.deleteMany(),
+    Notification.deleteMany(),
   ]);
 
   const passwordHash = await bcrypt.hash(PASSWORD, 10);
